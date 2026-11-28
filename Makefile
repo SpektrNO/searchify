@@ -110,6 +110,40 @@ embed-force: build
 	IFS=$$old_ifs; \
 	./bin/searchify embed --force "$$@"
 
+# Prune chunks that are not in the index under SEARCHIFY_ROOTS. Can run beside `make run-http`.
+prune-dry-run: build
+	@set -a; \
+	[ -f .env ] && . ./.env; \
+	set +a; \
+	if [ -z "$${SEARCHIFY_ROOTS}" ]; then \
+		echo 'error: SEARCHIFY_ROOTS is required. Set it in .env or the environment.' >&2; \
+		exit 1; \
+	fi; \
+	old_ifs=$$IFS; \
+	IFS=','; \
+	set -f; \
+	set -- $$SEARCHIFY_ROOTS; \
+	set +f; \
+	IFS=$$old_ifs; \
+	./bin/searchify prune --dry-run "$$@"
+
+# Prune chunks that are not in the index under SEARCHIFY_ROOTS. Can run beside `make run-http`.
+prune: build
+	@set -a; \
+	[ -f .env ] && . ./.env; \
+	set +a; \
+	if [ -z "$${SEARCHIFY_ROOTS}" ]; then \
+		echo 'error: SEARCHIFY_ROOTS is required. Set it in .env or the environment.' >&2; \
+		exit 1; \
+	fi; \
+	old_ifs=$$IFS; \
+	IFS=','; \
+	set -f; \
+	set -- $$SEARCHIFY_ROOTS; \
+	set +f; \
+	IFS=$$old_ifs; \
+	./bin/searchify prune "$$@"
+
 curl-http:
 	curl -X POST http://127.0.0.1:8080/mcp \
 		-H "Authorization: Bearer $${SEARCHIFY_HTTP_TOKEN}" \
