@@ -61,7 +61,7 @@ Full setup (HTTP server, Poppler, Windows): [docs/how-to-setup.md](docs/how-to-s
 
 ## Requirements
 
-- Go 1.25+ (required by MCP Go SDK)
+- Go 1.26+ (required by `go.mod` / excelize)
 - `SEARCHIFY_ROOTS` environment variable
 - **Poppler** (`pdftotext` on `PATH`) — strongly recommended for PDF indexing (avoids pure-Go PDF hangs/OOM). Optional but needed for reliable PDF text extract; PDF OCR also needs `pdftoppm` (+ Tesseract when `SEARCHIFY_OCR=1`).
 - **Optional for code symbols:** `python3` (Python AST), `node` (TypeScript/JS; uses project `typescript` when present), `dotnet` (optional C# Roslyn path; heuristic works without it)

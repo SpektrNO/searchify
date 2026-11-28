@@ -8,7 +8,7 @@ Short guide to install Searchify and run it as **stdio MCP** or **HTTP**. Full e
 
 | Need | Notes |
 |------|--------|
-| **Go 1.25+** | Build only |
+| **Go 1.26+** | Build only (`go.mod`) |
 | **`SEARCHIFY_ROOTS`** | Comma-separated absolute dirs you allow Searchify to read (siblings OK; nested paths collapse to the outer one) |
 | **Poppler** (`pdftotext`) | Recommended for PDFs |
 | Optional | `python3` / `node` / `dotnet` for richer code symbols; `LANGSEARCH_API_KEY` for `search_web` |
