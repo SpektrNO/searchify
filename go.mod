@@ -4,9 +4,9 @@ go 1.26.0
 
 require (
 	github.com/fsnotify/fsnotify v1.10.1
+	github.com/kjarni-ai/kjarni-go v0.8.2
 	github.com/ledongthuc/pdf v0.0.0-20261125152515-e8918f005efa
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/olafurjohannsson/kjarni-go v0.1.4
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/net v0.63.0
 	modernc.org/sqlite v1.53.0

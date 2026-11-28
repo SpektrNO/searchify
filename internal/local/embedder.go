@@ -5,7 +5,7 @@ import (
 
 	"github.com/spektr/searchify/internal/config"
 
-	kjarni "github.com/olafurjohannsson/kjarni-go"
+	kjarni "github.com/kjarni-ai/kjarni-go"
 )
 
 // Embedder encodes text into dense vectors for semantic search.

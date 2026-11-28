@@ -6,7 +6,7 @@ import (
 	"math"
 	"sort"
 
-	kjarni "github.com/olafurjohannsson/kjarni-go"
+	kjarni "github.com/kjarni-ai/kjarni-go"
 )
 
 func encodeFloat32(v []float32) []byte {
