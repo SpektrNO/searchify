@@ -1,44 +1,63 @@
 # Searchify
 
-Hybrid text search MCP server written in Go. Search local files, indexed corpora, and the web via LangSearch.
+Searchify is a local-first hybrid search MCP server for Cursor and other agents: SQLite FTS5 plus vectors with RRF fusion, code symbol lookup, and optional web search. Unlike bare `rg` or a hosted vector DB / RAG SaaS, it gives agents a path-allowlisted MCP and REST index that runs on your machine with pluggable local embed backends (kjarni, Ollama, or HTTP).
+
+![Architecture: clients → MCP/REST → searchify → SQLite FTS5 + vectors](docs/assets/architecture.svg)
+
+![Terminal demo: index then hybrid search via MCP](docs/assets/demo.png)
+
+## Quickstart
+
+```bash
+git clone https://github.com/SpektrNO/searchify.git
+cd searchify
+go mod tidy
+go build -o bin/searchify ./cmd/searchify
+
+export SEARCHIFY_ROOTS="/path/to/code,/path/to/docs"
+./bin/searchify index --skip-embed "$SEARCHIFY_ROOTS"   # fast FTS-only first pass
+./bin/searchify mcp stdio                               # Cursor MCP transport
+# later, for hybrid/vector: ./bin/searchify embed --force
+```
+
+Cursor MCP snippet (edit the absolute path and roots):
+
+```json
+{
+  "mcpServers": {
+    "searchify": {
+      "command": "/ABS/PATH/TO/bin/searchify",
+      "args": ["mcp", "stdio"],
+      "env": {
+        "SEARCHIFY_ROOTS": "/path/to/code,/path/to/docs"
+      }
+    }
+  }
+}
+```
+
+Full setup (HTTP server, Poppler, Windows): [docs/how-to-setup.md](docs/how-to-setup.md).
+
+## What you get
+
+- **Hybrid local search** — keyword (BM25/FTS5), vector cosine, or RRF hybrid; optional LangSearch rerank
+- **Agent surfaces** — MCP stdio (recommended for Cursor) or Streamable HTTP MCP + REST `POST /v1/search`, `POST /v1/index`, `GET /v1/files`, `GET /v1/stats`
+- **Code symbols** — `lookup_symbol` / `find_references` for Python, Go, TypeScript/JS, C#
+- **Ops** — path allowlists, prune orphans, optional fsnotify watch, PDF/Office extract, local embed workers
+- **Benchmarks** — `make bench` (keyword + hybrid, report-only)
 
 ## Docs
 
 - [**Setup & run**](docs/how-to-setup.md) — install, index, MCP stdio, HTTP server
 - [Architecture](docs/architecture.md)
+- [Launch playbook](docs/launch-playbook.md) — visibility / launch checklist
+- [Blog outline: hybrid local search](docs/blog-outline-hybrid-local-search.md)
+- [v0.9.0 release notes](docs/release-notes-v0.9.0.md)
 - [ADRs](docs/adr/README.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Feature backlog](docs/feature-backlog.md)
 - [Feature completed](docs/feature-completed.md)
 - [GitHub workflow](docs/github-workflow.md)
-
-### Spec → implement pipeline
-
-Track features in `docs/feature-backlog.md`. Handoffs live in `docs/handoffs/current.md`. GitHub issue lifecycle: [docs/github-workflow.md](docs/github-workflow.md).
-
-```bash
-# Create epic/feature/task issues from open backlog rows
-./scripts/create-feature-issues.sh --dry-run
-./scripts/create-feature-issues.sh --only <feature-id>
-
-# Resolve parent + ordered tasks
-./scripts/load-feature-issue.sh <feature-id>
-
-./scripts/github-issue-status.sh in-progress <task#>
-./scripts/record-feature-complete.sh <feature-id> --issue <n> --note "PR #…"
-```
-
-Cursor shortcuts: `/spec-only`, `/implement-handoff`, `/spec-and-implement`, `/lean-implement` (see `.cursor/skills/spec-and-implement/SKILL.md`).
-
-## Status
-
-Phase 5 (HTTP + hardening):
-
-- `searchify serve http` — Streamable HTTP MCP with Bearer auth, timeouts, `/healthz`, plus REST `POST /v1/search`, `POST /v1/index`, `GET /v1/files`, `GET /v1/stats`
-- `search_web` / `search_local` / `search_file` / `index_*` — unchanged over stdio and HTTP
-- Benchmarks: `make bench` (keyword + hybrid, report-only)
-
-Stdio remains the recommended Cursor transport for local use.
 
 ## Requirements
 
@@ -530,3 +549,25 @@ internal/local/         Local index (phase 2+)
 internal/web/           LangSearch client (phase 4+)
 internal/rank/          Reranking helpers (phase 3+)
 ```
+
+## Contributing
+
+Track features in [`docs/feature-backlog.md`](docs/feature-backlog.md). Handoffs live in `docs/handoffs/current.md`. GitHub issue lifecycle: [docs/github-workflow.md](docs/github-workflow.md).
+
+```bash
+# Create epic/feature/task issues from open backlog rows
+./scripts/create-feature-issues.sh --dry-run
+./scripts/create-feature-issues.sh --only <feature-id>
+
+# Resolve parent + ordered tasks
+./scripts/load-feature-issue.sh <feature-id>
+
+./scripts/github-issue-status.sh in-progress <task#>
+./scripts/record-feature-complete.sh <feature-id> --issue <n> --note "PR #…"
+```
+
+Cursor shortcuts: `/spec-only`, `/implement-handoff`, `/spec-and-implement`, `/lean-implement` (see `.cursor/skills/spec-and-implement/SKILL.md`).
+
+## License
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).

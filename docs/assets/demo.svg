@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="360" viewBox="0 0 880 360" role="img" aria-label="Terminal demo: index then hybrid search">
+  <rect width="880" height="360" rx="12" fill="#0d1117"/>
+  <circle cx="28" cy="24" r="6" fill="#ff5f56"/>
+  <circle cx="48" cy="24" r="6" fill="#ffbd2e"/>
+  <circle cx="68" cy="24" r="6" fill="#27c93f"/>
+  <text x="100" y="28" fill="#8b949e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">searchify — quickstart</text>
+  <text x="24" y="72" fill="#3fb950" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14">$</text>
+  <text x="44" y="72" fill="#c9d1d9" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14">export SEARCHIFY_ROOTS="$HOME/dev"</text>
+  <text x="24" y="100" fill="#3fb950" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14">$</text>
+  <text x="44" y="100" fill="#c9d1d9" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14">./bin/searchify index --skip-embed "$SEARCHIFY_ROOTS"</text>
+  <text x="44" y="128" fill="#8b949e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13">indexed=412 updated=0 skipped=0 errors=0</text>
+  <text x="24" y="164" fill="#3fb950" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14">$</text>
+  <text x="44" y="164" fill="#c9d1d9" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="14">./bin/searchify mcp stdio</text>
+  <text x="44" y="192" fill="#8b949e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13"># Cursor calls search_local mode=hybrid</text>
+  <text x="44" y="228" fill="#79c0ff" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13">→ docs/architecture.md:42  score=0.91</text>
+  <text x="44" y="252" fill="#8b949e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">  "Hybrid text-search MCP server in Go…"</text>
+  <text x="44" y="284" fill="#79c0ff" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13">→ internal/local/searcher.go:118  score=0.87</text>
+  <text x="44" y="308" fill="#8b949e" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">  "RRF fusion of FTS5 BM25 and vector cosine…"</text>
+  <text x="44" y="340" fill="#3fb950" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">ready — local FTS + vectors, no hosted vector DB</text>
+</svg>

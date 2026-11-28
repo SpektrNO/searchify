@@ -2,6 +2,8 @@
 
 Short guide to install Searchify and run it as **stdio MCP** or **HTTP**. Full env/reference: [README](../README.md). Stuck: [troubleshooting](./troubleshooting.md).
 
+**Shortest path:** the [README Quickstart](../README.md#quickstart) (clone → build → `index --skip-embed` → `mcp stdio`). This page is the fuller guide (HTTP, Poppler, Windows).
+
 ## 1. Prerequisites
 
 | Need | Notes |
