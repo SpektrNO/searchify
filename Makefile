@@ -1,4 +1,4 @@
-.PHONY: build build-win test tidy run run-http index-force bench curl-http
+.PHONY: build build-win test tidy run run-http index index-force embed embed-force bench curl-http
 
 build:
 	go build -o bin/searchify ./cmd/searchify
@@ -75,6 +75,40 @@ index-force: build
 	set +f; \
 	IFS=$$old_ifs; \
 	./bin/searchify index --force "$$@"
+
+# Backfill missing vectors under SEARCHIFY_ROOTS. Can run beside `make run-http`.
+embed: build
+	@set -a; \
+	[ -f .env ] && . ./.env; \
+	set +a; \
+	if [ -z "$${SEARCHIFY_ROOTS}" ]; then \
+		echo 'error: SEARCHIFY_ROOTS is required. Set it in .env or the environment.' >&2; \
+		exit 1; \
+	fi; \
+	old_ifs=$$IFS; \
+	IFS=','; \
+	set -f; \
+	set -- $$SEARCHIFY_ROOTS; \
+	set +f; \
+	IFS=$$old_ifs; \
+	./bin/searchify embed "$$@"
+
+# Re-embed every chunk under SEARCHIFY_ROOTS (e.g. after SEARCHIFY_EMBED_MODEL change).
+embed-force: build
+	@set -a; \
+	[ -f .env ] && . ./.env; \
+	set +a; \
+	if [ -z "$${SEARCHIFY_ROOTS}" ]; then \
+		echo 'error: SEARCHIFY_ROOTS is required. Set it in .env or the environment.' >&2; \
+		exit 1; \
+	fi; \
+	old_ifs=$$IFS; \
+	IFS=','; \
+	set -f; \
+	set -- $$SEARCHIFY_ROOTS; \
+	set +f; \
+	IFS=$$old_ifs; \
+	./bin/searchify embed --force "$$@"
 
 curl-http:
 	curl -X POST http://127.0.0.1:8080/mcp \

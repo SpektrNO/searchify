@@ -276,10 +276,12 @@ export SEARCHIFY_INDEX_DIR="/tmp/searchify-index"   # optional
 # Optional: backfill / repair vectors without re-extracting
 ./bin/searchify embed docs/
 # files=N embedded=N skipped=N errors=N
+# or, from a checkout with .env: make embed   (every SEARCHIFY_ROOTS entry)
 
 # Higher-quality embeddings (kjarni): set model then force re-embed
 # export SEARCHIFY_EMBED_MODEL=mpnet-base-v2   # or distilbert-base; default minilm-l6-v2
 # ./bin/searchify embed --force
+# or: make embed-force
 ```
 
 Then use MCP tools `search_local` and `index_status` from Cursor.
