@@ -8,18 +8,20 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/spektr/searchify/internal/config"
 	"github.com/spektr/searchify/internal/local"
+	"github.com/spektr/searchify/internal/rank"
 	"github.com/spektr/searchify/internal/web"
 )
 
 const (
 	serverName    = "searchify"
-	serverVersion = "0.9.3"
+	serverVersion = "0.9.4"
 )
 
 type Server struct {
 	cfg         *config.Config
 	local       *local.Service
 	web         *web.Client
+	rerank      *rank.Service
 	mcp         *mcp.Server
 	watchCancel context.CancelFunc
 	watchDone   chan struct{}
@@ -31,10 +33,12 @@ func NewServer(cfg *config.Config) (*Server, error) {
 		return nil, fmt.Errorf("local index: %w", err)
 	}
 
+	webClient := web.NewClient(cfg.LangSearch)
 	s := &Server{
-		cfg:   cfg,
-		local: localSvc,
-		web:   web.NewClient(cfg.LangSearch),
+		cfg:    cfg,
+		local:  localSvc,
+		web:    webClient,
+		rerank: rank.NewService(cfg, webClient),
 	}
 	s.mcp = mcp.NewServer(&mcp.Implementation{
 		Name:    serverName,

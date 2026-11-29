@@ -39,6 +39,8 @@ func main() {
 		runExtract(os.Args[2:])
 	case "embed":
 		runEmbed(os.Args[2:])
+	case "rerank":
+		runRerank(os.Args[2:])
 	case "remove":
 		runRemove(os.Args[2:])
 	case "prune":
@@ -404,6 +406,7 @@ usage:
                                Extract one file to JSON on stdout (index extract worker)
   searchify embed [--force] [--file path] [paths...]
                                Backfill chunk vectors (in-process ONNX; prefer after --skip-embed)
+  searchify rerank             Rerank documents (JSON stdin→stdout; process-local worker)
   searchify remove <paths...>  Remove files/dirs from the local index
   searchify prune [--dry-run] [paths...]
                                Drop index rows for missing files, out-of-root paths, or excluded dirs/files
@@ -437,7 +440,9 @@ environment:
   SEARCHIFY_EXTRACT_INPROCESS  1=extract PDF/Office in-process (default: short-lived worker)
   SEARCHIFY_EMBED_RELOAD       Close embedder each file when backend=onnx (default on)
   SEARCHIFY_EXTRACT_TIMEOUT    Per-file extract deadline (default 30s)
-  LANGSEARCH_API_KEY           LangSearch API key for web search and rerank
+  SEARCHIFY_RERANK_BACKEND     local|langsearch|auto (default auto)
+  SEARCHIFY_RERANK_LOCAL_BACKEND process|onnx (default process: spawn rerank worker)
+  LANGSEARCH_API_KEY           LangSearch API key for web search and langsearch/auto-fallback rerank
   SEARCHIFY_HTTP_TOKEN         Required Bearer token for HTTP transport
   SEARCHIFY_HTTP_ADDR          Default listen address for serve http (:8080)
   SEARCHIFY_EMBED_MODEL        kjarni: minilm-l6-v2 (default), mpnet-base-v2, distilbert-base

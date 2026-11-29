@@ -40,7 +40,7 @@ Full setup (HTTP server, Poppler, Windows): [docs/how-to-setup.md](docs/how-to-s
 
 ## What you get
 
-- **Hybrid local search** — keyword (BM25/FTS5), vector cosine, or RRF hybrid; optional LangSearch rerank
+- **Hybrid local search** — keyword (BM25/FTS5), vector cosine, or RRF hybrid; optional rerank (local kjarni cross-encoder and/or LangSearch)
 - **Agent surfaces** — MCP stdio (recommended for Cursor) or Streamable HTTP MCP + REST `POST /v1/search`, `POST /v1/index`, `GET /v1/files`, `GET /v1/stats`
 - **Code symbols** — `lookup_symbol` / `find_references` for Python, Go, TypeScript/JS, C#
 - **Ops** — path allowlists, prune orphans, optional fsnotify watch, PDF/Office extract, local embed workers
@@ -363,7 +363,9 @@ Copy [`.cursor/mcp.json.example`](.cursor/mcp.json.example) into your Cursor MCP
 | `SEARCHIFY_EXTRACT_INPROCESS` | no | `1`/`true` — extract PDF/Office in the index process (default **off**: short-lived `searchify extract` worker) |
 | `SEARCHIFY_EMBED_RELOAD` | no | Close/reopen embedder after each file when `backend=onnx` (default **on**; set `0` to disable) |
 | `SEARCHIFY_EXTRACT_TIMEOUT` | no | Per-file extract deadline (Go duration, default `30s`) |
-| `LANGSEARCH_API_KEY` | for web/rerank | LangSearch API key (`search_web` and local `rerank`) |
+| `SEARCHIFY_RERANK_BACKEND` | no | `local` \| `langsearch` \| `auto` (default **auto**): provider for `rerank: true` |
+| `SEARCHIFY_RERANK_LOCAL_BACKEND` | no | `process` (default: spawn `searchify rerank`) \| `onnx` (in-process kjarni) |
+| `LANGSEARCH_API_KEY` | for web / cloud rerank | Required for `search_web` and for `langsearch` / `auto`-fallback rerank |
 | `SEARCHIFY_HTTP_TOKEN` | for HTTP | Bearer token (required to start `serve http`) |
 | `SEARCHIFY_HTTP_ADDR` | no | Default listen address (`:8080`) |
 | `SEARCHIFY_EMBED_MODEL` | kjarni / ollama / http | Kjarni: `minilm-l6-v2` (default), `mpnet-base-v2`, `distilbert-base`. Ollama/HTTP: required free-form model name. After engine/model change: `searchify embed --force` |
@@ -447,7 +449,7 @@ Search the persisted index. Default mode is `hybrid` when vectors exist, otherwi
 }
 ```
 
-Modes: `keyword` (FTS5 BM25), `vector` (cosine similarity), `hybrid` (RRF fusion). Set `rerank: true` to reorder results with LangSearch (requires `LANGSEARCH_API_KEY`). Optional `snippet_max` overrides `SEARCHIFY_SNIPPET_CHARS` (default 300, hard max 8000).
+Modes: `keyword` (FTS5 BM25), `vector` (cosine similarity), `hybrid` (RRF fusion). Set `rerank: true` to reorder hits with the configured backend (`SEARCHIFY_RERANK_BACKEND`: local kjarni cross-encoder, LangSearch, or auto). Default local isolation is `SEARCHIFY_RERANK_LOCAL_BACKEND=process` (short-lived `searchify rerank` worker; use `onnx` for in-process latency). LangSearch key is only required for `langsearch` or `auto` when local cannot run. Optional `snippet_max` overrides `SEARCHIFY_SNIPPET_CHARS` (default 300, hard max 8000).
 
 **Path allow-set (constrained retrieve):** optional `path_prefixes` / `paths` (same on `POST /v1/search`). Ranking runs **inside** the allow-set before top-`limit` / RRF (no post-filter starvation). Match if the hit path equals or is under any prefix **or** is listed in `paths` (OR; path-segment prefixes). Omit both fields for unscoped search. If either field is present and the allow-set is empty → `results: []` (does not broaden). Paths must stay under `SEARCHIFY_ROOTS` (invalid → error / HTTP 400). Searchify does not implement identity or ACL policy — the caller supplies the allow-set.
 
@@ -488,7 +490,7 @@ Best-effort references (`import` / `call` / `name`) for a symbol.
 
 ### Upgrading from phase 2
 
-Schema v2 adds vector storage. Existing keyword indexes keep working. Run `index_paths` with `"force": true` (or `searchify index --force`) once to embed all chunks. Schema v4 adds code symbol tables — re-index code trees after upgrading (MCP **0.9.3**+ for C# analyzer).
+Schema v2 adds vector storage. Existing keyword indexes keep working. Run `index_paths` with `"force": true` (or `searchify index --force`) once to embed all chunks. Schema v4 adds code symbol tables — re-index code trees after upgrading (MCP **0.9.3**+ for C# analyzer). Local/offline rerank is MCP **0.9.4**+.
 
 ### `search_web`
 
@@ -547,7 +549,7 @@ internal/file/          Single-file keyword search
 internal/search/        Shared types
 internal/local/         Local index (phase 2+)
 internal/web/           LangSearch client (phase 4+)
-internal/rank/          Reranking helpers (phase 3+)
+internal/rank/          RRF + pluggable rerank (local kjarni / LangSearch)
 ```
 
 ## Contributing

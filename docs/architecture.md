@@ -38,6 +38,7 @@ flowchart TB
   roots[SEARCHIFY_ROOTS]
   langsearch[LangSearch API]
   embed["kjarni ollama or HTTP embed"]
+  localRerank["kjarni cross-encoder rerank"]
   workers["extract python node dotnet tesseract"]
 
   cursorStdio --> stdio --> mcpLayer
@@ -56,21 +57,22 @@ flowchart TB
   localSvc --> workers
   localSvc --> embed
   embed --> vec
-  mcpLayer -->|"search_web and rerank"| langsearch
+  mcpLayer -->|"search_web / cloud rerank"| langsearch
+  mcpLayer -->|"local rerank"| localRerank
 ```
 
 ## Components
 
 | Layer | Package | Role |
 |-------|---------|------|
-| CLI | `cmd/searchify` | `mcp stdio`, `serve http`, `index` subcommands |
+| CLI | `cmd/searchify` | `mcp stdio`, `serve http`, `index` / `embed` / `rerank` / `extract` subcommands |
 | MCP | `internal/mcp` | Tool registration; stdio + Streamable HTTP |
 | Config | `internal/config` | Env vars, path allowlist |
 | File search | `internal/file` | Single-file keyword scan |
 | Local index | `internal/local` | SQLite FTS5 + chunk vectors (phase 2–3) |
 | Code analyze | `internal/code` | Language Analyzer plugins (Python AST worker; Go `go/parser`; TS/JS Node worker; C# Roslyn-or-heuristic) |
 | Web | `internal/web` | LangSearch web search + shared HTTP client (phase 4) |
-| Rank | `internal/rank` | RRF fusion; rerank delegates to `internal/web` (phase 3–4) |
+| Rank | `internal/rank` | RRF fusion; pluggable rerank (`local` kjarni / `langsearch` / `auto`) |
 
 ## Storage (phase 2–3)
 
@@ -150,7 +152,7 @@ Shipped: [`opt-search-leg-scores`](./feature-backlog.md). Groundline’s evidenc
 
 | Field | Meaning |
 |-------|---------|
-| `score` | Unchanged primary ranking score (BM25, cosine, or RRF; or LangSearch rerank when `rerank=true`) |
+| `score` | Unchanged primary ranking score (BM25, cosine, or RRF; or the chosen reranker’s relevance score when `rerank=true`) |
 | `keyword_score` | FTS5 `bm25(chunks_fts)` when the keyword leg contributed this hit |
 | `vector_score` | Cosine similarity when the vector leg contributed this hit (typically \([-1,1]\); higher = more similar) |
 | `keyword_rank` / `vector_rank` | 1-based rank within that leg’s candidate list (before RRF / final trim) |
@@ -186,6 +188,7 @@ Shipped: [`opt-search-leg-scores`](./feature-backlog.md). Groundline’s evidenc
 ## Optional scale
 
 - **Embedding memory (`opt-embed-worker`):** in-process kjarni→ONNX can pin multi-GB native RSS (outside Go GC). Default `SEARCHIFY_EMBED_BACKEND=process`: index writes FTS then spawns short-lived `searchify embed --file` so the parent never loads ONNX and the OS reclaims worker RSS on exit. `onnx` keeps legacy in-process embeds (+ `SEARCHIFY_EMBED_RELOAD`). `none` / `SEARCHIFY_SKIP_EMBED` / `index --skip-embed` stay FTS-only; backfill with `searchify embed`. Keep `mode=keyword` first-class.
+- **Local rerank (`opt-local-rerank`):** `rerank: true` on `search_local` / `POST /v1/search` uses `SEARCHIFY_RERANK_BACKEND=local|langsearch|auto` (default **auto**). Local path is kjarni’s default MiniLM cross-encoder; `SEARCHIFY_RERANK_LOCAL_BACKEND=process` (default) spawns short-lived `searchify rerank` (JSON stdin→stdout) so the long-lived MCP/HTTP process never loads the cross-encoder; `onnx` loads in-process for lower latency (same RSS class as embed `onnx`). `auto` prefers local when available and falls back to LangSearch when local fails and `LANGSEARCH_API_KEY` is set. Process mode accepts cold-start model load per spawn.
 - **Embedding quality (`opt-better-embeddings`):** `SEARCHIFY_EMBED_MODEL` selects a kjarni model — `minilm-l6-v2` (384-d, default), `mpnet-base-v2` / `distilbert-base` (768-d). Unknown names fail at config load. Switching models clears `chunk_vectors` on the next embed/index write and vector search refuses mismatched meta until `searchify embed --force` (or re-index). Process/skip-embed backends unchanged. No multilingual embed in kjarni today.
 - **Embed engine adapter (`opt-embed-engine-adapter`):** `SEARCHIFY_EMBED_ENGINE=kjarni|ollama|http` selects the vector factory (`Embedder`). Kjarni remains default (allowlisted models). Ollama calls `POST {SEARCHIFY_EMBED_URL}/api/embed` (default `http://127.0.0.1:11434`). HTTP posts `{"model","input"}` to a full URL. Meta stores `embed_engine` + `embed_model`; mismatch clears vectors on write and fails vector search until `embed --force`. `SEARCHIFY_EMBED_BACKEND` still means *where* embeds run.
 - **Chunking quality (`opt-better-chunking`):** `SEARCHIFY_CHUNK_BYTES` (default 3072) and `SEARCHIFY_CHUNK_OVERLAP` (default 256) pack extracted text. Hard boundaries: Markdown ATX headings, form-feed `\f` (PDF pages), blank-line paragraphs; oversized units hard-split. Changing chunk settings needs `searchify index --force` (+ embed refresh). Cap still `SEARCHIFY_MAX_CHUNKS_PER_FILE`.

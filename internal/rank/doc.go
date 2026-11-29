@@ -1,2 +1,2 @@
-// Package rank implements RRF fusion and LangSearch reranking helpers.
+// Package rank implements RRF fusion and pluggable reranking (local kjarni + LangSearch).
 package rank

@@ -152,8 +152,10 @@ func (s *Server) executeSearchLocal(ctx context.Context, input searchLocalInput)
 		return searchLocalOutput{}, "", err
 	}
 
-	if input.Rerank && s.cfg.LangSearch == "" {
-		return searchLocalOutput{}, "", fmt.Errorf("LANGSEARCH_API_KEY is required when rerank=true")
+	if input.Rerank {
+		if err := s.rerank.Preflight(); err != nil {
+			return searchLocalOutput{}, "", err
+		}
 	}
 
 	allow, err := s.resolveSearchPathAllow(input.PathPrefixes, input.Paths)
@@ -187,7 +189,7 @@ func (s *Server) executeSearchLocal(ctx context.Context, input searchLocalInput)
 
 	if input.Rerank && len(results) > 0 {
 		rerankStart := time.Now()
-		results, err = rerankResults(ctx, s.web, input.Query, results, input.Limit)
+		results, err = rerankResults(ctx, s.rerank, input.Query, results, input.Limit)
 		timing.RerankMs = intPtr(elapsedMs(rerankStart))
 		if err != nil {
 			return searchLocalOutput{Timing: timing}, outcome.Mode, fmt.Errorf("rerank failed: %w", err)
@@ -218,6 +220,8 @@ func isClientSearchError(err error) bool {
 	msg := err.Error()
 	return strings.HasPrefix(msg, "unknown mode") ||
 		strings.Contains(msg, "LANGSEARCH_API_KEY is required") ||
+		strings.Contains(msg, "rerank unavailable") ||
+		strings.Contains(msg, "SEARCHIFY_RERANK_BACKEND") ||
 		strings.Contains(msg, "outside allowed roots") ||
 		strings.Contains(msg, "is ambiguous") ||
 		strings.Contains(msg, "escapes via") ||

@@ -23,6 +23,9 @@ type indexStatusPayload struct {
 	EmbedModel           string   `json:"embed_model,omitempty"`
 	VectorReady          bool     `json:"vector_ready"`
 	LangSearchConfigured bool     `json:"langsearch_configured"`
+	RerankBackend        string   `json:"rerank_backend"`
+	RerankLocalBackend   string   `json:"rerank_local_backend"`
+	LocalRerankAvailable bool     `json:"local_rerank_available"`
 	WatchEnabled         bool     `json:"watch_enabled"`
 	WatchPaths           []string `json:"watch_paths,omitempty"`
 	OCREnabled           bool     `json:"ocr_enabled"`
@@ -42,9 +45,14 @@ func (s *Server) indexStatus(ctx context.Context, req *mcp.CallToolRequest, _ in
 	}
 
 	langConfigured := s.web != nil && s.web.Configured()
+	localRerank := s.rerank != nil && s.rerank.LocalAvailable()
 	msg := status.Message
 	if !langConfigured && msg == "" {
-		msg = "LANGSEARCH_API_KEY not set; search_web and rerank unavailable"
+		if localRerank {
+			msg = "LANGSEARCH_API_KEY not set; search_web unavailable (local rerank available)"
+		} else {
+			msg = "LANGSEARCH_API_KEY not set; search_web unavailable; local rerank not available"
+		}
 	}
 
 	return nil, indexStatusOutput{Status: indexStatusPayload{
@@ -57,6 +65,9 @@ func (s *Server) indexStatus(ctx context.Context, req *mcp.CallToolRequest, _ in
 		EmbedModel:           status.EmbedModel,
 		VectorReady:          status.VectorReady,
 		LangSearchConfigured: langConfigured,
+		RerankBackend:        string(s.cfg.EffectiveRerankBackend()),
+		RerankLocalBackend:   string(s.cfg.EffectiveRerankLocalBackend()),
+		LocalRerankAvailable: localRerank,
 		WatchEnabled:         len(s.cfg.WatchPaths) > 0,
 		WatchPaths:           append([]string(nil), s.cfg.WatchPaths...),
 		OCREnabled:           status.OCREnabled,
