@@ -39,6 +39,7 @@ const (
 	EnvTextOnly         = "SEARCHIFY_TEXT_ONLY"
 	EnvExtractInProcess = "SEARCHIFY_EXTRACT_INPROCESS"
 	EnvSnippetChars     = "SEARCHIFY_SNIPPET_CHARS"
+	// EnvRerankBackend / EnvRerankLocalBackend defined in rerank.go
 
 	defaultEmbedModel      = "minilm-l6-v2"
 	defaultHTTPAddr        = ":8080"
@@ -92,9 +93,11 @@ type Config struct {
 	SnippetChars     int   // default search snippet max chars (default 300; overridable per query)
 	SkipEmbed        bool  // FTS-only index; skip ONNX (huge RAM savings)
 	EmbedReload      bool  // close/reopen embedder after each file to drop native RSS
-	EmbedBackend     EmbedBackend
-	TextOnly          bool // only passthrough text/code extensions (no PDF/Office/HTML parsers)
-	ExtractInProcess  bool // run PDF/Office extract in this process (default: spawn worker)
+	EmbedBackend       EmbedBackend
+	TextOnly           bool // only passthrough text/code extensions (no PDF/Office/HTML parsers)
+	ExtractInProcess   bool // run PDF/Office extract in this process (default: spawn worker)
+	RerankBackend      RerankBackend
+	RerankLocalBackend RerankLocalBackend
 }
 
 // EffectiveEmbedBackend resolves SkipEmbed and empty EmbedBackend.
@@ -219,6 +222,14 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	rerankBackend, err := parseRerankBackend(os.Getenv(EnvRerankBackend))
+	if err != nil {
+		return nil, err
+	}
+	rerankLocal, err := parseRerankLocalBackend(os.Getenv(EnvRerankLocalBackend))
+	if err != nil {
+		return nil, err
+	}
 	embedEngine, embedModel, embedURL, err := ResolveEmbedSettings(
 		os.Getenv(EnvEmbedEngine),
 		os.Getenv(EnvEmbedModel),
@@ -256,9 +267,11 @@ func Load() (*Config, error) {
 		SkipEmbed:        parseBoolEnv(os.Getenv(EnvSkipEmbed)),
 		// Default ON: native ONNX RSS is not returned to the OS without Close.
 		EmbedReload:      parseBoolEnvDefaultTrue(os.Getenv(EnvEmbedReload)),
-		EmbedBackend:     backend,
-		TextOnly:         parseBoolEnv(os.Getenv(EnvTextOnly)),
-		ExtractInProcess: parseBoolEnv(os.Getenv(EnvExtractInProcess)),
+		EmbedBackend:       backend,
+		TextOnly:           parseBoolEnv(os.Getenv(EnvTextOnly)),
+		ExtractInProcess:   parseBoolEnv(os.Getenv(EnvExtractInProcess)),
+		RerankBackend:      rerankBackend,
+		RerankLocalBackend: rerankLocal,
 	}, nil
 }
 

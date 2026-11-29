@@ -1,9 +1,9 @@
 # Handoff: Offline local rerank (kjarni cross-encoder)
 
-**Status:** spec  
+**Status:** implementing  
 **Created:** 2026-11-29  
 **Specifier:** spec complete  
-**Developer:** pending
+**Developer:** in progress
 
 ## GitHub tracking
 
