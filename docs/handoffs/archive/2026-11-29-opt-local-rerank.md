@@ -1,9 +1,9 @@
 # Handoff: Offline local rerank (kjarni cross-encoder)
 
-**Status:** implementing  
+**Status:** done  
 **Created:** 2026-11-29  
 **Specifier:** spec complete  
-**Developer:** in progress
+**Developer:** implementer
 
 ## GitHub tracking
 
@@ -11,8 +11,8 @@
 |-------|-------|
 | Feature id | `opt-local-rerank` |
 | Parent issue | #111 — https://github.com/SpektrNO/searchify/issues/111 |
-| Open tasks | `engine` (#113), `verify` (#114), `docs` (#115) |
-| Closed (Phase 1) | `spec` (#112) |
+| Open tasks | _(none)_ |
+| Closed | `spec` (#112), `engine` (#113), `verify` (#114), `docs` (#115) |
 
 Task order: `spec` → `engine` → `verify` → `docs` (no `audit` task for this feature)
 
@@ -141,24 +141,27 @@ Must not contradict [architecture.md](../architecture.md) search modes, path all
 
 ## Implementation result
 
-*(Developer agent fills this section.)*
-
 ### Changes
 
-- 
+- `SEARCHIFY_RERANK_BACKEND=local|langsearch|auto` (default **auto**) and `SEARCHIFY_RERANK_LOCAL_BACKEND=process|onnx` (default **process**) in `internal/config`.
+- `internal/rank.Service` facade: local process/onnx + LangSearch; auto prefer-local with named fallback errors; injectable `SpawnProcess` / `RunONNX` for tests.
+- CLI `searchify rerank`: JSON stdin → JSON stdout; child loads kjarni in-process only.
+- MCP/REST: provider-aware preflight; `rerankResults` uses facade; `index_status` adds `rerank_backend`, `rerank_local_backend`, `local_rerank_available`; softened LangSearch-missing message; MCP **0.9.4**.
+- Docs: README env + `search_local` semantics; architecture Rank row + diagram + optional-scale note; troubleshooting local vs LangSearch; `.env.example`.
 
 ### Verification
 
-- [ ] How tested
-- [ ] What remains manual
+- [x] `go test ./...` (config/rank/mcp provider matrix + spawn injection + LangSearch gate regression)
+- [x] `go build -o bin/searchify ./cmd/searchify`
+- [ ] Manual: real kjarni process/onnx rerank on a corpus (downloads cross-encoder on first use; multi-second cold start in process mode)
 
 ### Deviations from spec
 
-- None / list with rationale
+- None
 
 ### Follow-ups
 
-- 
+- `opt-kjarni-model-cache` / `opt-kjarni-gpu` remain separate backlog items.
 
 ---
 

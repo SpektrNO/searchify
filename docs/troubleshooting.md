@@ -1,8 +1,20 @@
 # Troubleshooting
 
+## Local vs LangSearch rerank
+
+`rerank: true` (MCP `search_local` / REST `POST /v1/search`) uses `SEARCHIFY_RERANK_BACKEND`:
+
+| Value | Behavior |
+|-------|----------|
+| `local` | kjarni cross-encoder only (`SEARCHIFY_RERANK_LOCAL_BACKEND=process`\|`onnx`). No LangSearch key required. |
+| `langsearch` | Cloud `POST /v1/rerank` only — requires `LANGSEARCH_API_KEY`. |
+| `auto` (default) | Prefer local when available; fall back to LangSearch if local fails and the key is set. |
+
+Default `process` spawns `searchify rerank` per request (cold-start model load → multi-second `rerank_ms` possible). Use `SEARCHIFY_RERANK_LOCAL_BACKEND=onnx` on long-lived `serve http` if you need lower latency and accept RSS growth. Check `index_status` fields `rerank_backend`, `rerank_local_backend`, `local_rerank_available`.
+
 ## LangSearch rerank returns 500 / `rerank failed`
 
-Local search with `rerank: true` (MCP `search_local` or REST `POST /v1/search`) calls LangSearch `POST /v1/rerank`. If that upstream call fails, Searchify surfaces `rerank failed: …` and the whole search errors (hybrid without rerank still works).
+When the provider is `langsearch` (or `auto` after local failed), Searchify calls LangSearch `POST /v1/rerank`. If that upstream call fails, Searchify surfaces `rerank failed: …` and the whole search errors (hybrid without rerank still works). For offline-only setups set `SEARCHIFY_RERANK_BACKEND=local` instead of debugging cloud 500s.
 
 **Isolate the API first** (same key Searchify uses; do not paste the key into tickets):
 
