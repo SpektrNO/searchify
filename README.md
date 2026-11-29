@@ -48,6 +48,9 @@ Full setup (HTTP server, Poppler, Windows): [docs/how-to-setup.md](docs/how-to-s
 
 ## Docs
 
+- [**Contributing**](CONTRIBUTING.md) — build, test, branches, feature/PR workflow
+- [**Code of conduct**](CODE_OF_CONDUCT.md) — community standards (Contributor Covenant)
+- [**Security policy**](SECURITY.md) — reporting vulnerabilities, threat model, safe config
 - [**Setup & run**](docs/how-to-setup.md) — install, index, MCP stdio, HTTP server
 - [Architecture](docs/architecture.md)
 - [Launch playbook](docs/launch-playbook.md) — visibility / launch checklist

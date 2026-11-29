@@ -1,0 +1,43 @@
+name: Feature request
+description: Propose a new capability or enhancement
+title: "[feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check [docs/feature-backlog.md](https://github.com/SpektrNO/searchify/blob/main/docs/feature-backlog.md) first — your idea may already be tracked.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / motivation
+      description: What is hard or missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should Searchify do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds or other approaches
+    validations:
+      required: false
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Primary surface
+      options:
+        - MCP tools
+        - REST /v1
+        - CLI
+        - Indexing / embeds
+        - Docs / ops
+        - Unsure
+    validations:
+      required: true
