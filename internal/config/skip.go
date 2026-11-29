@@ -211,20 +211,42 @@ func (c *Config) SkipFile(filePath string) bool {
 	return false
 }
 
+// splitExcludeList splits SEARCHIFY_EXCLUDE_* values on commas and/or newlines.
+// Blank entries are dropped. On each line, `#` starts a comment (rest of line ignored).
+// Quote the env value in .env when using newlines so the shell keeps the whole list.
+func splitExcludeList(raw string) []string {
+	var out []string
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+		if line == "" {
+			continue
+		}
+		if i := strings.IndexByte(line, '#'); i >= 0 {
+			line = strings.TrimSpace(line[:i])
+			if line == "" {
+				continue
+			}
+		}
+		for _, part := range strings.Split(line, ",") {
+			part = strings.TrimSpace(part)
+			if part != "" {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
+}
+
 func parseExcludeFiles(raw string) ([]string, error) {
 	if strings.TrimSpace(raw) == "" {
 		return nil, nil
 	}
 	var out []string
 	seen := map[string]struct{}{}
-	for _, part := range strings.Split(raw, ",") {
-		pattern := strings.TrimSpace(part)
-		if pattern == "" {
-			continue
-		}
-		pattern = strings.ReplaceAll(pattern, `\`, `/`)
+	for _, part := range splitExcludeList(raw) {
+		pattern := strings.ReplaceAll(part, `\`, `/`)
 		if !validExcludeFilePattern(pattern) {
-			return nil, &excludeFileError{part: strings.TrimSpace(part)}
+			return nil, &excludeFileError{part: part}
 		}
 		key := strings.ToLower(pattern)
 		if _, ok := seen[key]; ok {
@@ -261,12 +283,8 @@ func parseExcludeDirs(raw string) ([]string, error) {
 	}
 	var out []string
 	seen := map[string]struct{}{}
-	for _, part := range strings.Split(raw, ",") {
-		pattern := strings.TrimSpace(part)
-		if pattern == "" {
-			continue
-		}
-		pattern = strings.ReplaceAll(pattern, `\`, `/`)
+	for _, part := range splitExcludeList(raw) {
+		pattern := strings.ReplaceAll(part, `\`, `/`)
 		pattern = strings.Trim(pattern, "/")
 		if !validExcludePattern(pattern) {
 			return nil, errExcludeDir(part)

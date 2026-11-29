@@ -88,3 +88,32 @@ func TestExcludeFilePatterns(t *testing.T) {
 		}
 	}
 }
+
+func TestExcludeListMultiline(t *testing.T) {
+	dirs, err := parseExcludeDirs("wheels,\n# noise\n.next\nvendor-chunks\n*cache*, generated\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dirs) != 5 {
+		t.Fatalf("dirs=%#v", dirs)
+	}
+	cfg := &Config{ExcludeDirs: dirs}
+	if !cfg.SkipPath(`/proj/.next/server`) || !cfg.SkipPath(`/proj/app/vendor-chunks`) {
+		t.Fatal("multiline exact names should skip")
+	}
+	if !cfg.SkipPath(`/proj/build/.cache`) {
+		t.Fatal("comma on same line as prior entry should still parse")
+	}
+
+	files, err := parseExcludeFiles("go.sum\n# maps\n*.min.js\npackage-lock.json, yarn.lock\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 4 {
+		t.Fatalf("files=%#v", files)
+	}
+	fcfg := &Config{ExcludeFiles: files}
+	if !fcfg.SkipFile(`/a/go.sum`) || !fcfg.SkipFile(`/a/app.min.js`) || !fcfg.SkipFile(`/a/yarn.lock`) {
+		t.Fatal("multiline file patterns should match")
+	}
+}
