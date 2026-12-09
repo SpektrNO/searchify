@@ -225,7 +225,7 @@ curl -sS "http://127.0.0.1:8080/v1/stats" \
 
 | Method | Path | Body / query |
 |--------|------|------|
-| `POST` | `/v1/search` | `query`, optional `limit`, `mode`, `rerank`, `snippet_max`, `path_prefixes`, `paths` |
+| `POST` | `/v1/search` | `query`, optional `limit`, `mode`, `term_op` (`and` default, or `or`), `rerank`, `snippet_max`, `path_prefixes`, `paths` |
 | `POST` | `/v1/index` | `paths`, optional `force` |
 | `GET` | `/v1/files` | optional `prefix` query (exact path or directory prefix) |
 | `GET` | `/v1/stats` | — (`file_count`, `folder_count`, `vector_chunk_count`, `total_bytes`, `last_index_change`) |
@@ -458,7 +458,7 @@ Modes: `keyword` (FTS5 BM25), `vector` (cosine similarity), `hybrid` (RRF fusion
 
 **Per-leg scores:** each hit keeps `score` (primary ranking: BM25, cosine, RRF, or rerank). Additive optional fields: `keyword_score` (FTS5 `bm25()`, commonly ≤ 0; more negative ≈ better), `vector_score` (cosine, typically in \([-1,1]\); higher ≈ better), `keyword_rank` / `vector_rank` (1-based within that leg’s candidate list). `mode=keyword` / `vector` only populate their leg; `hybrid` sets a leg only if the chunk appeared on it (missing → omitted, not `0`). Searchify does not apply refuse thresholds — Groundline’s evidence gate consumes these.
 
-**Query semantics:** keyword splits on spaces and requires **every** token in the **same chunk** (`AND`). There is no boolean `OR` in the query string today (`OR` is searched as text). Vector embeds the whole query and ranks by similarity (terms need not all appear). Prefer **`mode: "hybrid"`** when `index_status` reports `vector_ready: true`; use **`keyword`** while vectors are incomplete. For alternate names that need not co-occur, run separate keyword searches and merge paths. Optional backlog: `opt-term-op` (FTS5 phrases + `term_op` on this keyword path). `search_file` quoted phrases are a separate line scan, not FTS.
+**Query semantics:** on the keyword leg, a closed ASCII `"..."` is one FTS5 phrase (adjacent `unicode61` tokens in one chunk). Other text splits on Unicode whitespace; surrounding `"`, `'`, and backticks are trimmed. Units join with `term_op`: `and` (default) or `or`. `AND`, `OR`, `NOT`, and `NEAR` in the query text are literal tokens, not operators. The vector leg embeds the raw query and ignores a valid `term_op`. Prefer **`mode: "hybrid"`** when `index_status` reports `vector_ready: true`; use **`keyword`** while vectors are incomplete. For alternate names that need not co-occur, set `term_op` to `or` or run separate keyword searches. `search_file` quoted phrases stay a one-line substring scan, not this FTS contract.
 
 Call `index_status` to check readiness: `vector_ready` is true when `vector_chunk_count == chunk_count` and chunks exist. Backfill missing vectors with `searchify embed` (or `embed --force` / re-index after a model change).
 
@@ -493,7 +493,7 @@ Best-effort references (`import` / `call` / `name`) for a symbol.
 
 ### Upgrading from phase 2
 
-Schema v2 adds vector storage. Existing keyword indexes keep working. Run `index_paths` with `"force": true` (or `searchify index --force`) once to embed all chunks. Schema v4 adds code symbol tables — re-index code trees after upgrading (MCP **0.9.3**+ for C# analyzer). Local/offline rerank is MCP **0.9.4**+. From MCP **0.10.0**, a closed `"..."` in `search_file` is one contiguous substring of a single line. Older servers stripped those quotes and matched each word on its own. No re-index; `search_local` keyword queries are unchanged.
+Schema v2 adds vector storage. Existing keyword indexes keep working. Run `index_paths` with `"force": true` (or `searchify index --force`) once to embed all chunks. Schema v4 adds code symbol tables — re-index code trees after upgrading (MCP **0.9.3**+ for C# analyzer). Local/offline rerank is MCP **0.9.4**+. From MCP **0.10.0**, a closed `"..."` in `search_file` is one contiguous substring of a single line. Older servers stripped those quotes and matched each word on its own. No re-index. From MCP **0.11.0**, a closed `"..."` on `search_local` / `POST /v1/search` is an FTS5 phrase of adjacent tokens in one chunk. Older servers stripped the quotes and required every word somewhere in the chunk. Unquoted queries with `term_op` omitted stay AND. No re-index. `search_file` line phrases stay the MCP 0.10.0 behavior.
 
 ### `search_web`
 
@@ -514,7 +514,7 @@ Internet search via LangSearch. Requires `LANGSEARCH_API_KEY`. Results are cache
 
 Search within one file under allowed roots. This reads the file (or extractor text for HTML, PDF, and Office). It does not query the index. Paths may be absolute (must stay under a root) or relative: Searchify resolves them against `SEARCHIFY_PATH_BASE` (if set) then each root — no process CWD. Relative paths must exist and be unique; ambiguous matches return an error.
 
-A closed double-quoted `"..."` span is one contiguous substring of a single line. Unquoted whitespace-separated tokens are independent substrings: any token can hit, and a line that contains every token ranks higher. `case_sensitive: false` (the default) folds with `strings.ToLower`; `true` matches the line as written. Single quotes and backticks are not phrase marks. There is no escape syntax: the next `"` closes the phrase. `search_local` keyword queries still strip quotes and require every token in the same chunk (`AND`). FTS phrases remain backlog `opt-term-op`.
+A closed double-quoted `"..."` span is one contiguous substring of a single line. Unquoted whitespace-separated tokens are independent substrings: any token can hit, and a line that contains every token ranks higher. `case_sensitive: false` (the default) folds with `strings.ToLower`; `true` matches the line as written. Single quotes and backticks are not phrase marks. There is no escape syntax: the next `"` closes the phrase. FTS phrases are the `search_local` / `POST /v1/search` contract (MCP **0.11.0**). `search_file` itself is unchanged.
 
 ```json
 {
