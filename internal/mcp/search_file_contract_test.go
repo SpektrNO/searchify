@@ -13,7 +13,7 @@ import (
 )
 
 func TestSearchFileMCPContract(t *testing.T) {
-	if serverVersion != "0.10.0" {
+	if serverVersion != "0.11.0" {
 		t.Fatalf("serverVersion = %s", serverVersion)
 	}
 	const wantDescription = `Search for text within a single local file under configured roots. A double-quoted "..." span is one contiguous substring on a single line. Unquoted tokens are independent substrings (any token can hit; lines with every token rank higher).`

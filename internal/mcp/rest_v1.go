@@ -18,6 +18,7 @@ type restErrorBody struct {
 
 type restSearchRequest struct {
 	Query        string   `json:"query"`
+	TermOp       string   `json:"term_op,omitempty"`
 	Limit        int      `json:"limit,omitempty"`
 	Mode         string   `json:"mode,omitempty"`
 	Rerank       bool     `json:"rerank,omitempty"`
@@ -50,6 +51,7 @@ func (s *Server) handleV1Search(w http.ResponseWriter, r *http.Request) {
 	start := time.Now()
 	out, _, err := s.executeSearchLocal(r.Context(), searchLocalInput{
 		Query:        req.Query,
+		TermOp:       req.TermOp,
 		Limit:        req.Limit,
 		Mode:         req.Mode,
 		Rerank:       req.Rerank,
@@ -151,6 +153,9 @@ func (s *Server) executeSearchLocal(ctx context.Context, input searchLocalInput)
 	if err != nil {
 		return searchLocalOutput{}, "", err
 	}
+	if _, err := local.NormalizeTermOp(input.TermOp); err != nil {
+		return searchLocalOutput{}, "", err
+	}
 
 	if input.Rerank {
 		if err := s.rerank.Preflight(); err != nil {
@@ -165,6 +170,7 @@ func (s *Server) executeSearchLocal(ctx context.Context, input searchLocalInput)
 
 	outcome, err := s.local.Search(local.SearchParams{
 		Query:      input.Query,
+		TermOp:     input.TermOp,
 		Limit:      input.Limit,
 		Mode:       mode,
 		SnippetMax: input.SnippetMax,
@@ -219,6 +225,8 @@ func isClientSearchError(err error) bool {
 	}
 	msg := err.Error()
 	return strings.HasPrefix(msg, "unknown mode") ||
+		strings.HasPrefix(msg, "unknown term_op") ||
+		strings.Contains(msg, "query has no searchable terms") ||
 		strings.Contains(msg, "LANGSEARCH_API_KEY is required") ||
 		strings.Contains(msg, "rerank unavailable") ||
 		strings.Contains(msg, "SEARCHIFY_RERANK_BACKEND") ||

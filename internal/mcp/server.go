@@ -14,7 +14,7 @@ import (
 
 const (
 	serverName    = "searchify"
-	serverVersion = "0.10.0"
+	serverVersion = "0.11.0"
 )
 
 type Server struct {
@@ -98,7 +98,7 @@ func (s *Server) registerTools() {
 
 	mcp.AddTool(s.mcp, &mcp.Tool{
 		Name:        "search_local",
-		Description: "Hybrid local search (keyword, vector, hybrid) over the persisted index.",
+		Description: searchLocalDescription,
 	}, s.searchLocal)
 
 	mcp.AddTool(s.mcp, &mcp.Tool{
