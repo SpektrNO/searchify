@@ -87,7 +87,11 @@ if not meta:
     print(f"error: feature id `{feature_id}` not found in {backlog}", file=sys.stderr)
     sys.exit(1)
 
-if meta["status"] == "✅" and f"`{feature_id}`" in completed.read_text(encoding="utf-8"):
+def recorded_row(text: str, fid: str) -> bool:
+    # A mention inside another feature's prose is not a completion row.
+    return f"| `{fid}` |" in text
+
+if meta["status"] == "✅" and recorded_row(completed.read_text(encoding="utf-8"), feature_id):
     print(f"skip: `{feature_id}` already marked complete in backlog and listed in feature-completed.md")
     sys.exit(0)
 
@@ -96,7 +100,7 @@ notes = note or "Completed via spec→implement pipeline"
 section = section_for(feature_id)
 completed_text = completed.read_text(encoding="utf-8")
 
-if f"`{feature_id}`" not in completed_text:
+if not recorded_row(completed_text, feature_id):
     recent_row = f"| {date} | `{feature_id}` | {meta['title']} | {github} | {notes} |"
     marker = "| _—_ | _pipeline completions append here (newest first)_ | | | |"
     if marker in completed_text:

@@ -1,9 +1,9 @@
 # Handoff: Keyword phrase and term_op for search_local
 
-**Status:** spec  
+**Status:** done  
 **Created:** 2026-12-09  
 **Specifier:** spec complete  
-**Developer:** pending
+**Developer:** implementer
 
 ## GitHub tracking
 
@@ -11,7 +11,8 @@
 |-------|-------|
 | Feature id | `opt-term-op` |
 | Parent issue | #137 — https://github.com/SpektrNO/searchify/issues/137 |
-| Open tasks | `engine` #139, `verify` #140, `docs` #141 (`spec` #138 closed by this handoff) |
+| Open tasks | _(none)_ |
+| Closed | `spec` (#138), `engine` (#139), `verify` (#140), `docs` (#141) |
 
 Task order: `spec` → `engine` → `verify` → `docs` (no `audit` issue).
 
@@ -272,24 +273,28 @@ Must stay consistent with [architecture.md](../architecture.md) path allow-set, 
 
 ## Implementation result
 
-*(Developer agent fills this section.)*
-
 ### Changes
 
--
+- `buildFTSQuery` treats a closed ASCII `"..."` as one phrase unit and joins units with `term_op` (`and` by default, or `or`). `AND`, `OR`, `NOT`, and `NEAR` in the query text stay quoted literals. `SearchParams.TermOp` is checked in `local.Search` and again in `executeSearchLocal` before search, so a bad value is `unknown term_op "…"` and is not wrapped as `search failed`.
+- The keyword leg uses that `MATCH` string. The vector leg and rerank still use the raw query. A query that scans to no units stays `query has no searchable terms`; REST returns 400 for that string and for `unknown term_op`. MCP `search_local` description, `query` / `term_op` jsonschema, and `serverVersion` are 0.11.0. `search_file` wording is unchanged; only its version assertion moved to 0.11.0.
+- Tests cover the compile table, indexed phrase / AND / OR / hyphen / newline / literal `OR`, vector mode ignoring a valid `term_op`, one phrase path-allow case, one phrase leg-score case, and the REST/MCP error text.
+- README and `docs/architecture.md` describe the keyword phrase contract, `term_op`, and the separate `search_file` line scanner. `record-feature-complete.sh` flips the backlog checkbox.
 
 ### Verification
 
-- [ ] How tested
-- [ ] What remains manual
+- [x] `go test ./...` (compile table, indexed phrase/AND/OR, vector `term_op`, path allow, leg scores, MCP contract, REST 400s, existing `search_file` tests)
+- [x] `go build -o bin/searchify ./cmd/searchify`
+- [x] `git diff` for `internal/file/` is empty
+- [x] Nothing left manual for the phrase and `term_op` rules. Tests index a fresh `unicode61` table; there is no schema or tokenizer change, so an index built before this change answers the same phrase queries.
 
 ### Deviations from spec
 
-- None / list with rationale
+- `record-feature-complete.sh` treated any `` `opt-term-op` `` mention as an existing completion row, so the `opt-search-file-phrase` entry blocked `docs/feature-completed.md`. The check now requires a table cell `| `id` |`. The backlog ✅ from the first run is unchanged.
 
 ### Follow-ups
 
--
+- Parent #137 stays open until the feature PR merges with `Closes #137`.
+- The user-level Searchify skill (`~/.cursor/skills/searchify/SKILL.md`) still describes keyword quotes as non-phrases and lists `opt-term-op` as backlog. Left unchanged; that skill is out of scope.
 
 ---
 
