@@ -1,9 +1,9 @@
 # Handoff: Exact phrase support in `search_file`
 
-**Status:** spec  
+**Status:** done  
 **Created:** 2026-12-09  
 **Specifier:** spec complete  
-**Developer:** pending
+**Developer:** implementer
 
 ## GitHub tracking
 
@@ -11,8 +11,8 @@
 |-------|-------|
 | Feature id | `opt-search-file-phrase` |
 | Parent issue | #99 — https://github.com/SpektrNO/searchify/issues/99 |
-| Open tasks | `engine` (#101), `verify` (#102), `docs` (#103) |
-| Closed | `spec` (#100) |
+| Open tasks | _(none)_ |
+| Closed | `spec` (#100), `engine` (#101), `verify` (#102), `docs` (#103) |
 
 Task order: `spec` → `engine` → `verify` → `docs` (no `audit` task for this feature)
 
@@ -204,24 +204,27 @@ No blocking conflict with `docs/architecture.md`.
 
 ## Implementation result
 
-*(Developer agent fills this section.)*
-
 ### Changes
 
--
+- `internal/file.parseUnits` replaces `tokenize`. A closed ASCII `"..."` is one literal substring needle (interior kept, no unescape). Unquoted tokens stay independent substrings. Both still go through `scoreLine`, which folds with `strings.ToLower` unless `case_sensitive` is true. Raw files and extractor text share that parser.
+- MCP `search_file` description and `query` / `case_sensitive` jsonschema match the handoff wording. `serverVersion` is `0.10.0`. No new argument. `buildFTSQuery`, REST, and CLI are unchanged.
+- Tests cover phrase vs unquoted vs case, spacing, unclosed quotes, HTML extractor text, empty queries, and `buildFTSQuery("\"beta alpha\"")` → `"beta" AND "alpha"`.
+- README `search_file` section, query-semantics note, and the 0.10.0 upgrading note. Architecture tool table, component row, keyword-mode sentence, `search_file` subsection, and the optional-scale sentence. Backlog status is flipped by `record-feature-complete.sh`.
 
 ### Verification
 
-- [ ] How tested
-- [ ] What remains manual
+- [x] `go test ./...` (file phrase cases, HTML extract, MCP contract/error shape, `TestBuildFTSQuery`)
+- [x] `go build -o bin/searchify ./cmd/searchify`
+- [x] Nothing left manual for the match rule; tool strings are asserted in `TestSearchFileMCPContract`
 
 ### Deviations from spec
 
-- None / list with rationale
+- None
 
 ### Follow-ups
 
--
+- `opt-term-op` is still the FTS5 phrase / `term_op` work for `search_local` and `POST /v1/search`.
+- The user-level Searchify skill (`~/.cursor/skills/searchify/SKILL.md`) still describes `search_file` phrases as backlog. Left unchanged, per the handoff.
 
 ---
 
