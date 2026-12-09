@@ -9,11 +9,13 @@ import (
 	"github.com/spektr/searchify/internal/search"
 )
 
+const searchFileDescription = `Search for text within a single local file under configured roots. A double-quoted "..." span is one contiguous substring on a single line. Unquoted tokens are independent substrings (any token can hit; lines with every token rank higher).`
+
 type searchFileInput struct {
 	Path          string `json:"path" jsonschema:"file path; absolute under SEARCHIFY_ROOTS, or relative resolved under roots / SEARCHIFY_PATH_BASE"`
-	Query         string `json:"query" jsonschema:"text to search for"`
+	Query         string `json:"query" jsonschema:"text to search for. \"...\" is one contiguous substring of a single line; case folding follows case_sensitive. Unquoted whitespace-separated tokens are independent substrings (not an FTS AND and not a phrase). Single quotes and backticks are not phrase marks."`
 	Limit         int    `json:"limit,omitempty" jsonschema:"maximum number of matches to return (default 10)"`
-	CaseSensitive bool   `json:"case_sensitive,omitempty" jsonschema:"match case exactly when true"`
+	CaseSensitive bool   `json:"case_sensitive,omitempty" jsonschema:"when true, match line text exactly; when false or omitted, fold with strings.ToLower (default false)"`
 }
 
 type searchFileOutput struct {
