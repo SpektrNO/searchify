@@ -397,10 +397,18 @@ func TestHybridFindsParaphrase(t *testing.T) {
 }
 
 func TestBuildFTSQuery(t *testing.T) {
-	got := buildFTSQuery(`shard "realm"`)
-	want := `"shard" AND "realm"`
-	if got != want {
-		t.Fatalf("got %q want %q", got, want)
+	tests := []struct {
+		raw  string
+		want string
+	}{
+		{`shard "realm"`, `"shard" AND "realm"`},
+		{`"beta alpha"`, `"beta" AND "alpha"`},
+	}
+	for _, tc := range tests {
+		got := buildFTSQuery(tc.raw)
+		if got != tc.want {
+			t.Fatalf("buildFTSQuery(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
 	}
 }
 
