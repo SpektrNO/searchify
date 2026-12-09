@@ -68,7 +68,7 @@ flowchart TB
 | CLI | `cmd/searchify` | `mcp stdio`, `serve http`, `index` / `embed` / `rerank` / `extract` subcommands |
 | MCP | `internal/mcp` | Tool registration; stdio + Streamable HTTP |
 | Config | `internal/config` | Env vars, path allowlist |
-| File search | `internal/file` | Single-file keyword scan |
+| File search | `internal/file` | Single-file line scan (quoted phrase or any unquoted token) |
 | Local index | `internal/local` | SQLite FTS5 + chunk vectors (phase 2–3) |
 | Code analyze | `internal/code` | Language Analyzer plugins (Python AST worker; Go `go/parser`; TS/JS Node worker; C# Roslyn-or-heuristic) |
 | Web | `internal/web` | LangSearch web search + shared HTTP client (phase 4) |
@@ -87,7 +87,7 @@ flowchart TB
 
 | Tool | Phase | Description |
 |------|-------|-------------|
-| `search_file` | 1 | Keyword search in one file |
+| `search_file` | 1 | Line substring search in one file (quoted phrase, or any unquoted token) |
 | `index_status` | 1 | Index readiness and config |
 | `index_paths` | 2 | Build/update local index |
 | `remove_paths` | opt | Remove files/dirs from index (FTS + vectors) |
@@ -106,11 +106,27 @@ flowchart TB
 
 ## Search modes
 
-- **keyword** — FTS5 BM25 over `chunks_fts`. `buildFTSQuery` splits on whitespace, strips surrounding quotes per token, and joins terms with **`AND`**. Every term must appear in the **same chunk** (order and adjacency do not matter). The word `OR` is a literal token, not a boolean operator. Quoted phrases are not preserved today.
+- **keyword** — FTS5 BM25 over `chunks_fts`. `buildFTSQuery` splits on whitespace, strips surrounding quotes per token, and joins terms with **`AND`**. Every term must appear in the **same chunk** (order and adjacency do not matter). The word `OR` is a literal token, not a boolean operator. Quoted phrases are not preserved on this FTS path (`search_file` uses its own line scanner).
 - **vector** — embed the full query string once; rank chunks by cosine similarity. No token AND/OR; near-paraphrases can rank without sharing all query words.
 - **hybrid** — keyword and vector legs in parallel, then RRF fusion. Prefer hybrid when `index_status.vector_ready` is true (`vector_chunk_count == chunk_count`). Prefer **keyword-only** when vectors are incomplete — a sparse vector leg pulls noise into RRF.
 
 **Guidance:** do not add boolean query syntax for routine use. Hybrid (when vectors are complete) covers exact tokens plus semantic near-matches. To survey **alternate names** that need not co-occur (true OR), run separate keyword calls and merge paths, or wait for optional `term_op` ([`opt-term-op`](./feature-backlog.md)). Check readiness with MCP `index_status` (`vector_ready`, or compare `vector_chunk_count` to `chunk_count`).
+
+### search_file
+
+Shipped: [`opt-search-file-phrase`](./feature-backlog.md) (MCP **0.10.0**). `search_file` does not open `chunks_fts`. It line-scans passthrough bytes, or extractor text for other indexed extensions (HTML/PDF/Office lines, not PDF page coordinates). `page` stays unset.
+
+| Query shape | Match |
+|-------------|--------|
+| Closed ASCII `"..."` | One literal substring of a single line. Interior characters, including spaces, are kept. No escapes: the next `"` closes the phrase. |
+| Unquoted tokens | Independent literal substrings, split on Unicode whitespace. Surrounding `"`, `'`, and backticks are trimmed. Any token can hit. A line that contains every unit gets the existing +2 and ranks above a partial line. |
+| `'...'`, an unclosed `"`, curly quotes | Not phrases. Same split as unquoted tokens. |
+
+`case_sensitive: false` or omitted folds the line and each needle with `strings.ToLower`, then `strings.Count`. `case_sensitive: true` counts the raw strings. Metacharacters are literal (`alpha` matches `alphanumeric`).
+
+`search_local` keyword and `POST /v1/search` stay on `buildFTSQuery`: surrounding quotes are stripped and tokens are joined with **AND** inside one chunk. Order and adjacency do not matter there ([`opt-term-op`](./feature-backlog.md)).
+
+A whitespace-only query returns `query is required`. A query that parses to no units (`""`, `"   "`, `"`) returns `query has no searchable terms`. A phrase that matches nothing is success with `count: 0` and `results: []`.
 
 ### Path allow-set (constrained retrieve)
 
@@ -197,7 +213,7 @@ Shipped: [`opt-search-leg-scores`](./feature-backlog.md). Groundline’s evidenc
 - **Extract memory:** PDF/Office/HTML parsers (especially `ledongthuc/pdf`) can hang or spike multi-GB heap on some real-world PDFs. Default: index spawns short-lived `searchify extract --file` for non-passthrough types; PDF prefers **`pdftotext`** (Poppler) when on `PATH`, else page-loop Go parser; extract timeouts become **skip** so the rest of the corpus continues (`SEARCHIFY_EXTRACT_INPROCESS=1` restores old in-process behavior).
 - **Bulk ingestion:** the watcher drains events separately from one indexing worker. Its per-path debounce map is capped at 1,024 paths, with a single wake channel/timer; excess events coalesce into a recovery scan. A git checkout can overflow that cap; [`opt-watch-default-branch`](#default-branch-watch-opt-watch-default-branch) indexes and recovery-scans a git work tree only while it is on the remote default branch, so that overflow does not rescan every watch root. Startup, queue overflow, fsnotify overflow, and optional periodic scans reconcile missing files in 128-row pages and attach watches before streaming an incremental index pass. New directory attachment/crawling happens in the worker. Directory reads use 128-entry batches; index progress totals use a count pass rather than retaining all paths. Indexing and embedding share a service-local gate, including API calls; request cancellation stops queued indexing/discovery/extraction and process embedding workers. Shutdown cancels and joins the watcher before database close. This is not a cross-process resource limit or a hard RSS cap for individual models/parsers.
 - Vector search is brute-force cosine today; ANN/HNSW is optional when corpora grow (backlog `opt-hnsw-vectors`)
-- Keyword boolean / FTS5 exact phrases are not exposed; optional `term_op` + preserved `"..."` phrases is backlog `opt-term-op`. Matching `search_file` phrase (contiguous substring) is backlog `opt-search-file-phrase` (separate line scanner, not FTS5).
+- Keyword boolean / FTS5 exact phrases are not exposed on `search_local` / `POST /v1/search`; optional `term_op` + preserved `"..."` phrases is backlog `opt-term-op`. `search_file` (MCP 0.10.0) treats a closed `"..."` as one contiguous substring of a single line on its own scanner — not `chunks_fts`. See [search_file](#search_file).
 - Constrained retrieve by caller-supplied path allow-set (`path_prefixes` / `paths`) is backlog [`opt-search-path-allowset`](./feature-backlog.md) — see [Path allow-set](#path-allow-set-constrained-retrieve).
 - Storage stays SQLite FTS5 + blob vectors by default; optional store adapter (backlog `opt-store-adapter`) would select backend via config (e.g. `SEARCHIFY_STORE=sqlite|postgres`) so PostgreSQL + pgvector can replace the local DB without changing MCP tools
 - **Postgres hosting decision:** when `opt-store-adapter` lands, prefer the **same Postgres instance as Groundline** on a given host (shared server, Searchify-owned schema/database or prefixed tables)—do not run a second Postgres solely for Searchify unless isolation requirements force it. Connection via env (DSN) pointing at that shared instance.

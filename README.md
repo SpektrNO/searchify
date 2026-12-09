@@ -458,7 +458,7 @@ Modes: `keyword` (FTS5 BM25), `vector` (cosine similarity), `hybrid` (RRF fusion
 
 **Per-leg scores:** each hit keeps `score` (primary ranking: BM25, cosine, RRF, or rerank). Additive optional fields: `keyword_score` (FTS5 `bm25()`, commonly ≤ 0; more negative ≈ better), `vector_score` (cosine, typically in \([-1,1]\); higher ≈ better), `keyword_rank` / `vector_rank` (1-based within that leg’s candidate list). `mode=keyword` / `vector` only populate their leg; `hybrid` sets a leg only if the chunk appeared on it (missing → omitted, not `0`). Searchify does not apply refuse thresholds — Groundline’s evidence gate consumes these.
 
-**Query semantics:** keyword splits on spaces and requires **every** token in the **same chunk** (`AND`). There is no boolean `OR` in the query string today (`OR` is searched as text). Vector embeds the whole query and ranks by similarity (terms need not all appear). Prefer **`mode: "hybrid"`** when `index_status` reports `vector_ready: true`; use **`keyword`** while vectors are incomplete. For alternate names that need not co-occur, run separate keyword searches and merge paths. Optional backlog: `opt-term-op` (FTS5 phrases + `term_op`), `opt-search-file-phrase` (contiguous `"..."` on `search_file` lines).
+**Query semantics:** keyword splits on spaces and requires **every** token in the **same chunk** (`AND`). There is no boolean `OR` in the query string today (`OR` is searched as text). Vector embeds the whole query and ranks by similarity (terms need not all appear). Prefer **`mode: "hybrid"`** when `index_status` reports `vector_ready: true`; use **`keyword`** while vectors are incomplete. For alternate names that need not co-occur, run separate keyword searches and merge paths. Optional backlog: `opt-term-op` (FTS5 phrases + `term_op` on this keyword path). `search_file` quoted phrases are a separate line scan, not FTS.
 
 Call `index_status` to check readiness: `vector_ready` is true when `vector_chunk_count == chunk_count` and chunks exist. Backfill missing vectors with `searchify embed` (or `embed --force` / re-index after a model change).
 
@@ -493,7 +493,7 @@ Best-effort references (`import` / `call` / `name`) for a symbol.
 
 ### Upgrading from phase 2
 
-Schema v2 adds vector storage. Existing keyword indexes keep working. Run `index_paths` with `"force": true` (or `searchify index --force`) once to embed all chunks. Schema v4 adds code symbol tables — re-index code trees after upgrading (MCP **0.9.3**+ for C# analyzer). Local/offline rerank is MCP **0.9.4**+.
+Schema v2 adds vector storage. Existing keyword indexes keep working. Run `index_paths` with `"force": true` (or `searchify index --force`) once to embed all chunks. Schema v4 adds code symbol tables — re-index code trees after upgrading (MCP **0.9.3**+ for C# analyzer). Local/offline rerank is MCP **0.9.4**+. From MCP **0.10.0**, a closed `"..."` in `search_file` is one contiguous substring of a single line. Older servers stripped those quotes and matched each word on its own. No re-index; `search_local` keyword queries are unchanged.
 
 ### `search_web`
 
@@ -512,7 +512,9 @@ Internet search via LangSearch. Requires `LANGSEARCH_API_KEY`. Results are cache
 
 ### `search_file`
 
-Search within one file under allowed roots. Paths may be absolute (must stay under a root) or relative: Searchify resolves them against `SEARCHIFY_PATH_BASE` (if set) then each root — no process CWD. Relative paths must exist and be unique; ambiguous matches return an error.
+Search within one file under allowed roots. This reads the file (or extractor text for HTML, PDF, and Office). It does not query the index. Paths may be absolute (must stay under a root) or relative: Searchify resolves them against `SEARCHIFY_PATH_BASE` (if set) then each root — no process CWD. Relative paths must exist and be unique; ambiguous matches return an error.
+
+A closed double-quoted `"..."` span is one contiguous substring of a single line. Unquoted whitespace-separated tokens are independent substrings: any token can hit, and a line that contains every token ranks higher. `case_sensitive: false` (the default) folds with `strings.ToLower`; `true` matches the line as written. Single quotes and backticks are not phrase marks. There is no escape syntax: the next `"` closes the phrase. `search_local` keyword queries still strip quotes and require every token in the same chunk (`AND`). FTS phrases remain backlog `opt-term-op`.
 
 ```json
 {
@@ -548,7 +550,7 @@ Aggregate inventory: `file_count`, `folder_count` (unique parent dirs of indexed
 cmd/searchify/          CLI entrypoint
 internal/config/        Environment and path allowlist
 internal/mcp/           MCP server and tool handlers
-internal/file/          Single-file keyword search
+internal/file/          Single-file line scan
 internal/search/        Shared types
 internal/local/         Local index (phase 2+)
 internal/web/           LangSearch client (phase 4+)
