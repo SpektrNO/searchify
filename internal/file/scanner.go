@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/spektr/searchify/internal/extract"
 	"github.com/spektr/searchify/internal/search"
@@ -45,7 +46,7 @@ func Search(path string, opts SearchOptions) ([]search.Result, error) {
 		limit = defaultLimit
 	}
 
-	terms := tokenize(query, opts.CaseSensitive)
+	terms := parseUnits(query)
 	if len(terms) == 0 {
 		return nil, fmt.Errorf("query has no searchable terms")
 	}
@@ -211,22 +212,53 @@ func scoreLine(line string, terms []string, caseSensitive bool) (float64, int) {
 	return score, matched
 }
 
-func tokenize(query string, caseSensitive bool) []string {
-	fields := strings.FieldsFunc(query, func(r rune) bool {
-		return unicode.IsSpace(r)
-	})
-
-	terms := make([]string, 0, len(fields))
-	for _, field := range fields {
-		field = strings.Trim(field, "\"'`")
+// parseUnits splits a search_file query into literal substring needles.
+// A closed ASCII "..." is one needle; the interior is kept as written (no
+// trim, unescape, or case fold). Other text splits on Unicode whitespace,
+// then surrounding " ' ` are trimmed. Folding happens in scoreLine.
+func parseUnits(query string) []string {
+	var units []string
+	i := 0
+	for i < len(query) {
+		i = skipSpace(query, i)
+		if i >= len(query) {
+			break
+		}
+		if query[i] == '"' {
+			if closeRel := strings.IndexByte(query[i+1:], '"'); closeRel >= 0 {
+				interior := query[i+1 : i+1+closeRel]
+				i += closeRel + 2
+				if strings.TrimSpace(interior) == "" {
+					continue
+				}
+				units = append(units, interior)
+				continue
+			}
+		}
+		start := i
+		for i < len(query) {
+			r, size := utf8.DecodeRuneInString(query[i:])
+			if unicode.IsSpace(r) {
+				break
+			}
+			i += size
+		}
+		field := strings.Trim(query[start:i], "\"'`")
 		if field == "" {
 			continue
 		}
-		if !caseSensitive {
-			field = strings.ToLower(field)
-		}
-		terms = append(terms, field)
+		units = append(units, field)
 	}
+	return units
+}
 
-	return terms
+func skipSpace(s string, i int) int {
+	for i < len(s) {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if !unicode.IsSpace(r) {
+			return i
+		}
+		i += size
+	}
+	return i
 }

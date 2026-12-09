@@ -14,7 +14,7 @@ import (
 
 const (
 	serverName    = "searchify"
-	serverVersion = "0.9.4"
+	serverVersion = "0.10.0"
 )
 
 type Server struct {
@@ -93,7 +93,7 @@ func (s *Server) Close() error {
 func (s *Server) registerTools() {
 	mcp.AddTool(s.mcp, &mcp.Tool{
 		Name:        "search_file",
-		Description: "Search for text within a single local file under configured roots.",
+		Description: searchFileDescription,
 	}, s.searchFile)
 
 	mcp.AddTool(s.mcp, &mcp.Tool{
