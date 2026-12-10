@@ -11,8 +11,11 @@ import (
 	"github.com/spektr/searchify/internal/search"
 )
 
+const searchLocalDescription = `Hybrid local search (keyword, vector, hybrid) over the persisted index. On the keyword leg, a closed "..." is one FTS5 phrase (adjacent tokens in one chunk). Optional term_op joins unquoted tokens and phrase units with and (default) or with or. The query string is not a boolean language.`
+
 type searchLocalInput struct {
-	Query        string   `json:"query" jsonschema:"search query"`
+	Query        string   `json:"query" jsonschema:"search query. A closed \"...\" is one FTS5 phrase (unicode61 tokens in order, nothing between them, in one chunk). Unquoted whitespace-separated tokens are separate terms joined by term_op (default and). AND, OR, NOT, and NEAR in the text are literal tokens. Single quotes and backticks are not phrase marks."`
+	TermOp       string   `json:"term_op,omitempty" jsonschema:"keyword-leg joiner for unquoted tokens and phrase units. Values: and (default), or. Omitted or blank means and. Case-insensitive. The vector leg ignores it."`
 	Limit        int      `json:"limit,omitempty" jsonschema:"maximum number of results (default 10, max 50)"`
 	Mode         string   `json:"mode,omitempty" jsonschema:"search mode: keyword, vector, or hybrid (default hybrid when vectors exist)"`
 	Rerank       bool     `json:"rerank,omitempty" jsonschema:"rerank results with configured backend (local kjarni and/or LangSearch; see SEARCHIFY_RERANK_BACKEND)"`

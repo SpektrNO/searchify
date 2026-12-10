@@ -398,16 +398,57 @@ func TestHybridFindsParaphrase(t *testing.T) {
 
 func TestBuildFTSQuery(t *testing.T) {
 	tests := []struct {
-		raw  string
-		want string
+		raw    string
+		termOp string
+		want   string
+		err    string
 	}{
-		{`shard "realm"`, `"shard" AND "realm"`},
-		{`"beta alpha"`, `"beta" AND "alpha"`},
+		{raw: `shard "realm"`, termOp: "and", want: `"shard" AND "realm"`},
+		{raw: `shard "realm"`, termOp: "", want: `"shard" AND "realm"`},
+		{raw: `shard "realm"`, termOp: "   ", want: `"shard" AND "realm"`},
+		{raw: `"beta alpha"`, termOp: "and", want: `"beta alpha"`},
+		{raw: `"beta alpha"`, termOp: "or", want: `"beta alpha"`},
+		{raw: "beta alpha", termOp: "and", want: `"beta" AND "alpha"`},
+		{raw: "beta alpha", termOp: "", want: `"beta" AND "alpha"`},
+		{raw: "beta alpha", termOp: "or", want: `"beta" OR "alpha"`},
+		{raw: `"beta alpha" gamma`, termOp: "and", want: `"beta alpha" AND "gamma"`},
+		{raw: `"beta alpha" gamma`, termOp: "or", want: `"beta alpha" OR "gamma"`},
+		{raw: `"beta alpha" "gamma delta"`, termOp: "and", want: `"beta alpha" AND "gamma delta"`},
+		{raw: "beta OR alpha", termOp: "and", want: `"beta" AND "OR" AND "alpha"`},
+		{raw: "beta OR alpha", termOp: "or", want: `"beta" OR "OR" OR "alpha"`},
+		{raw: `"beta  alpha"`, termOp: "and", want: `"beta  alpha"`},
+		{raw: `"beta alpha`, termOp: "and", want: `"beta" AND "alpha"`},
+		{raw: `'beta alpha'`, termOp: "and", want: `"beta" AND "alpha"`},
+		{raw: `"foo"bar`, termOp: "and", want: `"foo" AND "bar"`},
+		{raw: `foo"bar baz"`, termOp: "and", want: `"foo""bar" AND "baz"`},
+		{raw: "text:beta", termOp: "and", want: `"text:beta"`},
+		{raw: "beta*", termOp: "and", want: `"beta*"`},
+		{raw: "beta-alpha", termOp: "and", want: `"beta-alpha"`},
+		{raw: `""`, termOp: "and", want: ""},
+		{raw: `"   "`, termOp: "and", want: ""},
+		{raw: `"`, termOp: "and", want: ""},
+		{raw: "beta alpha", termOp: "not", err: `unknown term_op "not"`},
+		{raw: `""`, termOp: "not", err: `unknown term_op "not"`},
+		{raw: "beta alpha", termOp: " not ", err: `unknown term_op " not "`},
+		{raw: "beta alpha", termOp: "near", err: `unknown term_op "near"`},
+		{raw: "beta alpha", termOp: "&&", err: `unknown term_op "&&"`},
+		{raw: "beta alpha", termOp: "AND", want: `"beta" AND "alpha"`},
+		{raw: "beta alpha", termOp: "Or", want: `"beta" OR "alpha"`},
+		{raw: `"foo\"bar"`, termOp: "and", want: `"foo\" AND "bar"`},
 	}
 	for _, tc := range tests {
-		got := buildFTSQuery(tc.raw)
+		got, err := buildFTSQuery(tc.raw, tc.termOp)
+		if tc.err != "" {
+			if err == nil || err.Error() != tc.err {
+				t.Fatalf("buildFTSQuery(%q, %q) err = %v, want %q", tc.raw, tc.termOp, err, tc.err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("buildFTSQuery(%q, %q): %v", tc.raw, tc.termOp, err)
+		}
 		if got != tc.want {
-			t.Fatalf("buildFTSQuery(%q) = %q, want %q", tc.raw, got, tc.want)
+			t.Fatalf("buildFTSQuery(%q, %q) = %q, want %q", tc.raw, tc.termOp, got, tc.want)
 		}
 	}
 }

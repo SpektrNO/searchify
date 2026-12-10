@@ -80,6 +80,64 @@ func TestPathAllowKeywordExcludesStrongerOutsideHit(t *testing.T) {
 	}
 }
 
+func TestPathAllowPhraseExcludesStrongerOutsideHit(t *testing.T) {
+	root := t.TempDir()
+	allowedDir := filepath.Join(root, "allowed")
+	otherDir := filepath.Join(root, "other")
+	if err := os.MkdirAll(allowedDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(otherDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	allowedPath := filepath.Join(allowedDir, "weak.md")
+	outsidePath := filepath.Join(otherDir, "strong.md")
+	if err := os.WriteFile(allowedPath, []byte("beta alpha once.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	strong := strings.Repeat("beta alpha ", 40) + "\n"
+	if err := os.WriteFile(outsidePath, []byte(strong), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	svc := newTestSearchService(t, root)
+	if _, err := svc.IndexPaths([]string{root}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	unscoped, err := svc.Search(SearchParams{
+		Query: `"beta alpha"`,
+		Mode:  search.ModeKeyword,
+		Limit: 5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	seenOutside := false
+	for _, r := range unscoped.Results {
+		if r.Path == outsidePath {
+			seenOutside = true
+		}
+	}
+	if !seenOutside {
+		t.Fatalf("expected outside phrase hit unscoped: %+v", unscoped.Results)
+	}
+
+	scoped, err := svc.Search(SearchParams{
+		Query: `"beta alpha"`,
+		Mode:  search.ModeKeyword,
+		Limit: 5,
+		Allow: &PathAllow{Prefixes: []string{allowedDir}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(scoped.Results) != 1 || scoped.Results[0].Path != allowedPath {
+		t.Fatalf("expected allowed phrase hit, got %+v", scoped.Results)
+	}
+}
+
 func TestPathAllowFillsLimitFromAllowedSet(t *testing.T) {
 	root := t.TempDir()
 	allowedDir := filepath.Join(root, "team")

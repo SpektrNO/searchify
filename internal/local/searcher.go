@@ -17,6 +17,7 @@ const (
 
 type SearchParams struct {
 	Query      string
+	TermOp     string // keyword-leg joiner: and (default) or or. Vector and rerank ignore it.
 	Limit      int
 	Mode       search.Mode
 	SnippetMax int // 0 = use SEARCHIFY_SNIPPET_CHARS / default 300
@@ -61,6 +62,10 @@ func (s *Service) Search(params SearchParams) (SearchOutcome, error) {
 		}
 	}
 
+	if _, err := NormalizeTermOp(params.TermOp); err != nil {
+		return SearchOutcome{}, err
+	}
+
 	if params.Allow != nil && params.Allow.emptyConstraint() {
 		return SearchOutcome{Results: nil, Mode: mode}, nil
 	}
@@ -68,7 +73,7 @@ func (s *Service) Search(params SearchParams) (SearchOutcome, error) {
 	switch mode {
 	case search.ModeKeyword:
 		start := time.Now()
-		results, err := s.searchKeyword(params.Query, limit, snippetMax, params.Allow)
+		results, err := s.searchKeyword(params.Query, params.TermOp, limit, snippetMax, params.Allow)
 		if err != nil {
 			return SearchOutcome{}, err
 		}
@@ -89,7 +94,7 @@ func (s *Service) Search(params SearchParams) (SearchOutcome, error) {
 			Timing:  LegTiming{VectorMs: elapsedMs(start)},
 		}, nil
 	case search.ModeHybrid:
-		results, timing, err := s.searchHybridTimed(params.Query, limit, snippetMax, params.Allow)
+		results, timing, err := s.searchHybridTimed(params.Query, params.TermOp, limit, snippetMax, params.Allow)
 		if err != nil {
 			return SearchOutcome{}, err
 		}
@@ -186,12 +191,15 @@ func (s *Service) Status() (search.IndexStatus, error) {
 	return status, nil
 }
 
-func (s *Service) searchKeyword(query string, limit, snippetMax int, allow *PathAllow) ([]search.Result, error) {
+func (s *Service) searchKeyword(query, termOp string, limit, snippetMax int, allow *PathAllow) ([]search.Result, error) {
 	if err := s.requireIndex(); err != nil {
 		return nil, err
 	}
 
-	ftsQuery := buildFTSQuery(query)
+	ftsQuery, err := buildFTSQuery(query, termOp)
+	if err != nil {
+		return nil, err
+	}
 	if ftsQuery == "" {
 		return nil, fmt.Errorf("query has no searchable terms")
 	}
@@ -292,13 +300,13 @@ func (s *Service) searchVector(query string, limit, snippetMax int, allow *PathA
 	return results, nil
 }
 
-func (s *Service) searchHybridTimed(query string, limit, snippetMax int, allow *PathAllow) ([]search.Result, LegTiming, error) {
+func (s *Service) searchHybridTimed(query, termOp string, limit, snippetMax int, allow *PathAllow) ([]search.Result, LegTiming, error) {
 	if err := s.requireIndex(); err != nil {
 		return nil, LegTiming{}, err
 	}
 
 	kwStart := time.Now()
-	keywordResults, keywordErr := s.searchKeywordCandidates(query, candidatePool, allow)
+	keywordResults, keywordErr := s.searchKeywordCandidates(query, termOp, candidatePool, allow)
 	keywordMs := elapsedMs(kwStart)
 
 	vecStart := time.Now()
@@ -345,8 +353,11 @@ func (s *Service) searchHybridTimed(query string, limit, snippetMax int, allow *
 	}, nil
 }
 
-func (s *Service) searchKeywordCandidates(query string, limit int, allow *PathAllow) ([]rank.RankedItem, error) {
-	ftsQuery := buildFTSQuery(query)
+func (s *Service) searchKeywordCandidates(query, termOp string, limit int, allow *PathAllow) ([]rank.RankedItem, error) {
+	ftsQuery, err := buildFTSQuery(query, termOp)
+	if err != nil {
+		return nil, err
+	}
 	if ftsQuery == "" {
 		return nil, fmt.Errorf("query has no searchable terms")
 	}

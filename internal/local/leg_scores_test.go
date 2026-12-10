@@ -74,6 +74,65 @@ func TestLegScoresVectorOnly(t *testing.T) {
 	}
 }
 
+func TestLegScoresPhraseOmitsKeywordOnGap(t *testing.T) {
+	root := t.TempDir()
+	phrasePath := filepath.Join(root, "phrase.md")
+	gapPath := filepath.Join(root, "gap.md")
+	if err := os.WriteFile(phrasePath, []byte("beta alpha\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gapPath, []byte("beta xxx alpha\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	svc := newTestSearchService(t, root)
+	if _, err := svc.IndexPaths([]string{root}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	keyword, err := svc.Search(SearchParams{
+		Query: `"beta alpha"`,
+		Mode:  search.ModeKeyword,
+		Limit: 5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(keyword.Results) != 1 || keyword.Results[0].Path != phrasePath {
+		t.Fatalf("keyword phrase hits: %+v", keyword.Results)
+	}
+	hit := keyword.Results[0]
+	if hit.KeywordScore == nil || hit.KeywordRank == nil {
+		t.Fatalf("phrase hit missing keyword leg: %+v", hit)
+	}
+	if hit.VectorScore != nil || hit.VectorRank != nil {
+		t.Fatalf("keyword mode must omit vector fields: %+v", hit)
+	}
+
+	hybrid, err := svc.Search(SearchParams{
+		Query: `"beta alpha"`,
+		Mode:  search.ModeHybrid,
+		Limit: 5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var phraseHit, gapHit *search.Result
+	for i := range hybrid.Results {
+		switch hybrid.Results[i].Path {
+		case phrasePath:
+			phraseHit = &hybrid.Results[i]
+		case gapPath:
+			gapHit = &hybrid.Results[i]
+		}
+	}
+	if phraseHit == nil || phraseHit.KeywordScore == nil {
+		t.Fatalf("hybrid phrase hit missing keyword_score: %+v", hybrid.Results)
+	}
+	if gapHit != nil && gapHit.KeywordScore != nil {
+		t.Fatalf("gap chunk must not carry keyword_score: %+v", *gapHit)
+	}
+}
+
 func TestLegScoresHybridBothLegs(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "hy.md")
