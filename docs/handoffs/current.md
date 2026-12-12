@@ -1,9 +1,9 @@
 # Handoff: opt-rest-v1-remove
 
-**Status:** spec  
+**Status:** implementing  
 **Created:** 2026-12-12  
 **Specifier:** lean (in-supervisor)  
-**Developer:** pending
+**Developer:** in progress
 
 ## GitHub tracking
 

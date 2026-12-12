@@ -32,6 +32,10 @@ type restIndexRequest struct {
 	Force bool     `json:"force,omitempty"`
 }
 
+type restRemoveRequest struct {
+	Paths []string `json:"paths"`
+}
+
 func (s *Server) handleV1Search(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -96,6 +100,37 @@ func (s *Server) handleV1Index(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, indexPathsOutput{
 		Indexed:    report.Indexed,
 		Updated:    report.Updated,
+		Skipped:    report.Skipped,
+		Errors:     report.Errors,
+		Messages:   report.Messages,
+		DurationMs: elapsedMs(start),
+	})
+}
+
+func (s *Server) handleV1Remove(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
+	var req restRemoveRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid JSON body")
+		return
+	}
+	if len(req.Paths) == 0 {
+		writeJSONError(w, http.StatusBadRequest, "paths is required")
+		return
+	}
+
+	start := time.Now()
+	report, err := s.local.RemovePaths(req.Paths)
+	if err != nil {
+		writeJSONError(w, http.StatusInternalServerError, "remove failed: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, removePathsOutput{
+		Removed:    report.Removed,
 		Skipped:    report.Skipped,
 		Errors:     report.Errors,
 		Messages:   report.Messages,
