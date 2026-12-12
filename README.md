@@ -41,7 +41,7 @@ Full setup (HTTP server, Poppler, Windows): [docs/how-to-setup.md](docs/how-to-s
 ## What you get
 
 - **Hybrid local search** — keyword (BM25/FTS5), vector cosine, or RRF hybrid; optional rerank (local kjarni cross-encoder and/or LangSearch)
-- **Agent surfaces** — MCP stdio (recommended for Cursor) or Streamable HTTP MCP + REST `POST /v1/search`, `POST /v1/index`, `GET /v1/files`, `GET /v1/stats`
+- **Agent surfaces** — MCP stdio (recommended for Cursor) or Streamable HTTP MCP + REST `POST /v1/search`, `POST /v1/index`, `POST /v1/remove`, `GET /v1/files`, `GET /v1/stats`
 - **Code symbols** — `lookup_symbol` / `find_references` for Python, Go, TypeScript/JS, C#
 - **Ops** — path allowlists, prune orphans, optional fsnotify watch, PDF/Office extract, local embed workers
 - **Benchmarks** — `make bench` (keyword + hybrid, report-only)
@@ -202,6 +202,12 @@ curl -sS -X POST http://127.0.0.1:8080/v1/index \
   -H "Content-Type: application/json" \
   -d '{"paths":["/abs/path/to/docs"],"force":false}'
 
+# Remove from index (twin of remove_paths; paths need not exist on disk)
+curl -sS -X POST http://127.0.0.1:8080/v1/remove \
+  -H "Authorization: Bearer dev-secret" \
+  -H "Content-Type: application/json" \
+  -d '{"paths":["/abs/path/to/docs/gone.md"]}'
+
 # Search (twin of search_local)
 curl -sS -X POST http://127.0.0.1:8080/v1/search \
   -H "Authorization: Bearer dev-secret" \
@@ -227,6 +233,7 @@ curl -sS "http://127.0.0.1:8080/v1/stats" \
 |--------|------|------|
 | `POST` | `/v1/search` | `query`, optional `limit`, `mode`, `term_op` (`and` default, or `or`), `rerank`, `snippet_max`, `path_prefixes`, `paths` |
 | `POST` | `/v1/index` | `paths`, optional `force` |
+| `POST` | `/v1/remove` | `paths` (exact file or directory prefix; need not exist on disk) |
 | `GET` | `/v1/files` | optional `prefix` query (exact path or directory prefix) |
 | `GET` | `/v1/stats` | — (`file_count`, `folder_count`, `vector_chunk_count`, `total_bytes`, `last_index_change`) |
 
@@ -243,7 +250,7 @@ Typical flow:
 - Unchanged files (same size + mtime as last index) are **skipped** (`skipped=` in the CLI summary).
 - New or modified files are extracted and indexed/updated.
 - `--force` (CLI), `make index-force` (loads `.env`, indexes every `SEARCHIFY_ROOTS` entry; safe beside `make run-http`), or `"force": true` (REST/MCP) re-processes every matching file even when metadata is unchanged. HTTP `POST /v1/index` is limited to 60s, so a full tree belongs on the CLI.
-- Deletes are **not** inferred by a normal index pass. Use `searchify remove` / `remove_paths`, or `searchify prune` / `index_prune`, for orphans.
+- Deletes are **not** inferred by a normal index pass. Use `searchify remove` / `remove_paths` / REST `POST /v1/remove`, or `searchify prune` / `index_prune`, for orphans.
 
 CLI `index` prints progress on **stderr** (`[i/N] indexing …`) so long catalogues are distinguishable from a hang; the final `indexed=` line is on stdout.
 
@@ -386,7 +393,7 @@ Index or refresh files under one or more paths (must be under `SEARCHIFY_ROOTS`)
 }
 ```
 
-Re-indexing does **not** remove deleted files from the index. Use `remove_paths` for known deletes, or `index_prune` to reconcile orphans vs disk.
+Re-indexing does **not** remove deleted files from the index. Use `remove_paths` / REST `POST /v1/remove` for known deletes, or `index_prune` to reconcile orphans vs disk.
 
 ### Indexable file types
 
@@ -400,7 +407,7 @@ After changing chunk size/overlap (or to rebuild structure-aware splits), re-ind
 
 ### `remove_paths`
 
-Remove files or directories from the local index (FTS chunks, vectors, and `files` rows). Paths must stay under `SEARCHIFY_ROOTS` but **need not exist on disk**. A directory path drops that path and all indexed children.
+Remove files or directories from the local index (FTS chunks, vectors, and `files` rows). Paths must stay under `SEARCHIFY_ROOTS` but **need not exist on disk**. A directory path drops that path and all indexed children. REST twin: `POST /v1/remove` with the same `paths` body.
 
 ```json
 {

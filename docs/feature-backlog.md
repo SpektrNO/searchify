@@ -30,13 +30,13 @@ Architecture: [architecture.md](./architecture.md)
 
 | ID | Feature | Status | Spec |
 |----|---------|--------|------|
-| `phase2-local-keyword` | index_paths + search_local (BM25) | ✅ | [handoffs/current.md](./handoffs/current.md) |
+| `phase2-local-keyword` | index_paths + search_local (BM25) | ✅ | [handoffs/archive/2026-07-12-phase2-local-keyword.md](./handoffs/archive/2026-07-12-phase2-local-keyword.md) |
 
 ## C. Hybrid local search
 
 | ID | Feature | Status | Spec |
 |----|---------|--------|------|
-| `phase3-hybrid-local` | In-process vectors, RRF, optional LangSearch rerank | ✅ | [handoffs/current.md](./handoffs/current.md) |
+| `phase3-hybrid-local` | In-process vectors, RRF, optional LangSearch rerank | ✅ | [handoffs/archive/2026-07-12-phase3-hybrid-local](./handoffs/archive/2026-07-12-phase3-hybrid-local) |
 
 ## D. Web search integration
 
@@ -73,7 +73,7 @@ Optional follow-ups — not required for v1. Spec with `/spec-only` when priorit
 | `opt-tls-reverse-proxy` | Document/deploy TLS termination via reverse proxy in front of `serve http` | ⬜ | [architecture.md](./architecture.md) |
 | `opt-rest-v1-search` | Plain REST `POST /v1/search` for app backends (e.g. Groundline) without MCP JSON-RPC | ✅ | [handoffs/archive/2026-08-07-opt-rest-v1.md](./handoffs/archive/2026-08-07-opt-rest-v1.md) |
 | `opt-rest-v1-index` | Plain REST `POST /v1/index` twin of `index_paths` (`paths`, `force`) for app-driven ingest | ✅ | [handoffs/archive/2026-08-07-opt-rest-v1.md](./handoffs/archive/2026-08-07-opt-rest-v1.md) |
-| `opt-rest-v1-remove` | Plain REST `POST /v1/remove` twin of `remove_paths` (`paths`) for app-driven index cleanup | ⬜ | [architecture.md](./architecture.md) |
+| `opt-rest-v1-remove` | Plain REST `POST /v1/remove` twin of `remove_paths` (`paths`) for app-driven index cleanup | ✅ | [handoffs/archive/2026-12-12-opt-rest-v1-remove.md](./handoffs/archive/2026-12-12-opt-rest-v1-remove.md) |
 | `opt-remove-path` | Remove deleted files from the index (MCP tool and/or REST); prune FTS + vectors | ✅ | [handoffs/archive/2026-08-07-opt-remove-path.md](./handoffs/archive/2026-08-07-opt-remove-path.md) |
 | `opt-index-prune` | Reconcile index vs disk: drop orphan DB rows for files missing under a root | ✅ | [handoffs/archive/2026-08-07-opt-index-prune.md](./handoffs/archive/2026-08-07-opt-index-prune.md) |
 | `opt-auto-index-watch` | Optional fsnotify (or periodic rescan) on configured watch paths to index new/changed files | ✅ | [handoffs/archive/2026-08-07-opt-auto-index-watch.md](./handoffs/archive/2026-08-07-opt-auto-index-watch.md) |
