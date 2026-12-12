@@ -203,6 +203,11 @@ func TestRESTSearchAndIndex(t *testing.T) {
 	if badIndex.StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected 400 empty paths, got %d", badIndex.StatusCode)
 	}
+	badRemove := restPOST(t, srv.URL+"/v1/remove", "secret", `{"paths":[]}`)
+	defer badRemove.Body.Close()
+	if badRemove.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 empty remove paths, got %d", badRemove.StatusCode)
+	}
 
 	indexBody := fmt.Sprintf(`{"paths":[%q],"force":false}`, doc)
 	indexResp := restPOST(t, srv.URL+"/v1/index", "secret", indexBody)
@@ -271,6 +276,41 @@ func TestRESTSearchAndIndex(t *testing.T) {
 	}
 	if statsOut.FileCount != 1 || statsOut.TotalBytes <= 0 || statsOut.LastIndexChange == nil {
 		t.Fatalf("unexpected stats: %+v", statsOut)
+	}
+
+	removeBody := fmt.Sprintf(`{"paths":[%q]}`, doc)
+	removeResp := restPOST(t, srv.URL+"/v1/remove", "secret", removeBody)
+	defer removeResp.Body.Close()
+	if removeResp.StatusCode != http.StatusOK {
+		t.Fatalf("remove status %d", removeResp.StatusCode)
+	}
+	var removeOut removePathsOutput
+	if err := json.NewDecoder(removeResp.Body).Decode(&removeOut); err != nil {
+		t.Fatal(err)
+	}
+	if removeOut.Removed != 1 || removeOut.DurationMs < 0 {
+		t.Fatalf("unexpected remove response: %+v", removeOut)
+	}
+
+	filesAfterReq, err := http.NewRequest(http.MethodGet, srv.URL+"/v1/files", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	filesAfterReq.Header.Set("Authorization", "Bearer secret")
+	filesAfterResp, err := http.DefaultClient.Do(filesAfterReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer filesAfterResp.Body.Close()
+	if filesAfterResp.StatusCode != http.StatusOK {
+		t.Fatalf("files after remove status %d", filesAfterResp.StatusCode)
+	}
+	var filesAfter listIndexedFilesOutput
+	if err := json.NewDecoder(filesAfterResp.Body).Decode(&filesAfter); err != nil {
+		t.Fatal(err)
+	}
+	if filesAfter.Count != 0 || len(filesAfter.Paths) != 0 {
+		t.Fatalf("expected empty files after remove, got %+v", filesAfter)
 	}
 }
 

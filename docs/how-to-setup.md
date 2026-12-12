@@ -113,7 +113,7 @@ curl -sS -X POST http://127.0.0.1:8080/v1/search \
   -d '{"query":"example","mode":"hybrid","limit":10}'
 ```
 
-Also: `POST /v1/index`, `GET /v1/files`, `GET /v1/stats`.
+Also: `POST /v1/index`, `POST /v1/remove`, `GET /v1/files`, `GET /v1/stats`.
 
 ## 6. Typical loop
 
