@@ -41,7 +41,7 @@ Full setup (HTTP server, Poppler, Windows): [docs/how-to-setup.md](docs/how-to-s
 ## What you get
 
 - **Hybrid local search** — keyword (BM25/FTS5), vector cosine, or RRF hybrid; optional rerank (local kjarni cross-encoder and/or LangSearch)
-- **Agent surfaces** — MCP stdio (recommended for Cursor) or Streamable HTTP MCP + REST `POST /v1/search`, `POST /v1/index`, `POST /v1/remove`, `GET /v1/files`, `GET /v1/stats`
+- **Agent surfaces** — MCP stdio (recommended for Cursor) or Streamable HTTP MCP + REST `POST /v1/search`, `POST /v1/index`, `POST /v1/remove`, `GET /v1/files`, `GET /v1/folder_tree`, `GET /v1/stats`
 - **Code symbols** — `lookup_symbol` / `find_references` for Python, Go, TypeScript/JS, C#
 - **Ops** — path allowlists, prune orphans, optional fsnotify watch, PDF/Office extract, local embed workers
 - **Benchmarks** — `make bench` (keyword + hybrid, report-only)
@@ -224,6 +224,10 @@ curl -sS -X POST http://127.0.0.1:8080/v1/search \
 curl -sS "http://127.0.0.1:8080/v1/files" \
   -H "Authorization: Bearer dev-secret"
 
+# On-disk folder tree (optional ?path=&depth=&include_files=)
+curl -sS "http://127.0.0.1:8080/v1/folder_tree?depth=2" \
+  -H "Authorization: Bearer dev-secret"
+
 # Index stats
 curl -sS "http://127.0.0.1:8080/v1/stats" \
   -H "Authorization: Bearer dev-secret"
@@ -235,6 +239,7 @@ curl -sS "http://127.0.0.1:8080/v1/stats" \
 | `POST` | `/v1/index` | `paths`, optional `force` |
 | `POST` | `/v1/remove` | `paths` (exact file or directory prefix; need not exist on disk) |
 | `GET` | `/v1/files` | optional `prefix` query (exact path or directory prefix) |
+| `GET` | `/v1/folder_tree` | optional `path`, `depth` (default 3; `0` = unlimited up to a hard ceiling), `include_files` |
 | `GET` | `/v1/stats` | — (`file_count`, `folder_count`, `vector_chunk_count`, `total_bytes`, `last_index_change`) |
 
 ## Indexing lifecycle
@@ -544,6 +549,18 @@ Returns paths currently stored in the local index. Optional `prefix` limits to t
 ```json
 {
   "prefix": ""
+}
+```
+
+### `folder_tree`
+
+On-disk nested directory tree under `SEARCHIFY_ROOTS` (not index inventory). Directories only by default; set `include_files` for regular files. Respects the same walk excludes as indexing (`node_modules`, `SEARCHIFY_EXCLUDE_*`). Optional `path` scopes the start; omit to list all roots. `depth` defaults to 3; `0` means unlimited up to a hard ceiling. Responses include `truncated` when node/depth caps apply.
+
+```json
+{
+  "path": "",
+  "depth": 3,
+  "include_files": false
 }
 ```
 

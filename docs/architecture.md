@@ -19,7 +19,7 @@ flowchart TB
     stdio["mcp stdio"]
     mcpPath["POST /mcp Bearer"]
     rest["POST /v1/search, /v1/index, /v1/remove"]
-    restRead["GET /v1/files and /v1/stats"]
+    restRead["GET /v1/files, /v1/folder_tree, /v1/stats"]
     health["GET /healthz"]
   end
 
@@ -96,6 +96,9 @@ flowchart TB
 | `lookup_symbol` | opt | Code symbol definitions (Python v1) |
 | `find_references` | opt | Best-effort code refs (Python v1) |
 | `search_web` | 4 | Internet search via LangSearch |
+| `list_indexed_files` | opt | Flat paths stored in the index (optional prefix) |
+| `index_stats` | opt | Aggregate file/folder/vector/byte inventory |
+| `folder_tree` | opt | On-disk nested directory tree under roots (excludes respected) |
 
 ## Web search (phase 4)
 
@@ -190,8 +193,9 @@ Shipped: [`opt-search-leg-scores`](./feature-backlog.md). Groundline’s evidenc
 - Probes: `GET /healthz` (no auth)
 - Timeouts: `ReadHeaderTimeout` 5s; ~60s request budget
 - TLS: not terminated in-process — put a reverse proxy in front when exposing beyond localhost (see backlog `opt-tls-reverse-proxy`)
-- App integration: MCP Streamable HTTP plus REST `POST /v1/search`, `POST /v1/index`, `POST /v1/remove`, `GET /v1/files`, `GET /v1/stats` (same Bearer token)
+- App integration: MCP Streamable HTTP plus REST `POST /v1/search`, `POST /v1/index`, `POST /v1/remove`, `GET /v1/files`, `GET /v1/folder_tree`, `GET /v1/stats` (same Bearer token)
 - Index inventory: MCP `list_indexed_files` / REST `GET /v1/files`; MCP `index_stats` / REST `GET /v1/stats` (`file_count`, `folder_count`, `vector_chunk_count`, `total_bytes`, `last_index_change`)
+- On-disk tree (not index inventory): MCP `folder_tree` / REST `GET /v1/folder_tree` — nested dirs (optional files) under `SEARCHIFY_ROOTS`, optional `path` / `depth` / `include_files`; reuses walk `SkipPath` / `SkipFile` (`node_modules`, `SEARCHIFY_EXCLUDE_*`); hard node/depth caps with `truncated` flag. Distinct from `list_indexed_files` (SQLite paths only).
 - Deletions: MCP/CLI `remove_paths` / `searchify remove`; reconcile orphans with `index_prune` / `searchify prune` (`opt-index-prune`)
 - Auto-index: optional `SEARCHIFY_WATCH_PATHS` fsnotify (+ optional `SEARCHIFY_WATCH_RESCAN`) starts with `mcp stdio` / `serve http`
 - Path UX: relative paths resolve via `SEARCHIFY_PATH_BASE` then roots (no process CWD); absolute paths must stay under roots. Nested `SEARCHIFY_ROOTS` entries are collapsed to outermost roots so the same tree is not walked twice.

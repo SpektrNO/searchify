@@ -314,6 +314,88 @@ func TestRESTSearchAndIndex(t *testing.T) {
 	}
 }
 
+func TestRESTFolderTree(t *testing.T) {
+	s := testServer(t, "secret")
+	root := s.cfg.Roots[0]
+	if err := os.MkdirAll(filepath.Join(root, "src", "pkg"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "src", "main.go"), []byte("package main\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(root, "node_modules", "x"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	h, err := s.Handler(HTTPOptions{Path: "/mcp"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+
+	unauthorized, err := http.NewRequest(http.MethodGet, srv.URL+"/v1/folder_tree", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unauthResp, err := http.DefaultClient.Do(unauthorized)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unauthResp.Body.Close()
+	if unauthResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401, got %d", unauthResp.StatusCode)
+	}
+
+	req, err := http.NewRequest(http.MethodGet, srv.URL+"/v1/folder_tree?depth=2&include_files=true", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer secret")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("folder_tree status %d body=%s", resp.StatusCode, resp.Body)
+	}
+	var out struct {
+		Tree []struct {
+			Name     string `json:"name"`
+			Children []struct {
+				Name string `json:"name"`
+			} `json:"children"`
+		} `json:"tree"`
+		NodeCount  int  `json:"node_count"`
+		Truncated  bool `json:"truncated"`
+		DurationMs int  `json:"duration_ms"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		t.Fatal(err)
+	}
+	if out.NodeCount < 2 || len(out.Tree) != 1 {
+		t.Fatalf("unexpected folder_tree: %+v", out)
+	}
+	var names []string
+	for _, c := range out.Tree[0].Children {
+		names = append(names, c.Name)
+		if c.Name == "node_modules" {
+			t.Fatalf("node_modules should be skipped: %v", names)
+		}
+	}
+	foundSrc := false
+	for _, n := range names {
+		if n == "src" {
+			foundSrc = true
+			break
+		}
+	}
+	if !foundSrc {
+		t.Fatalf("missing src in %v", names)
+	}
+}
+
 func TestRESTSearchPathAllowset(t *testing.T) {
 	s := testServer(t, "secret")
 	s.Local().SetEmbedderForTest(restStubEmbedder{})
