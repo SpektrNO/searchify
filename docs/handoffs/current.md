@@ -1,9 +1,9 @@
 # Handoff: opt-folder-tree
 
-**Status:** spec  
+**Status:** implementing  
 **Created:** 2026-12-14  
 **Specifier:** lean (in-supervisor)  
-**Developer:** pending
+**Developer:** in progress
 
 ## GitHub tracking
 
@@ -11,7 +11,7 @@
 |-------|-------|
 | Feature id | `opt-folder-tree` |
 | Parent issue | #149 — https://github.com/SpektrNO/searchify/issues/149 |
-| Open tasks | `engine`, `verify`, `docs` (spec closing) |
+| Open tasks | `verify`, `docs` (engine closing) |
 
 Task order: `spec` → `engine` → `verify` → `docs`
 

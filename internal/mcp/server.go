@@ -14,7 +14,7 @@ import (
 
 const (
 	serverName    = "searchify"
-	serverVersion = "0.11.0"
+	serverVersion = "0.12.0"
 )
 
 type Server struct {
@@ -140,6 +140,11 @@ func (s *Server) registerTools() {
 		Name:        "list_indexed_files",
 		Description: "List paths currently stored in the local index (optional prefix filter).",
 	}, s.listIndexedFiles)
+
+	mcp.AddTool(s.mcp, &mcp.Tool{
+		Name:        "folder_tree",
+		Description: folderTreeDescription,
+	}, s.folderTree)
 
 	mcp.AddTool(s.mcp, &mcp.Tool{
 		Name:        "index_stats",

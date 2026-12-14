@@ -161,6 +161,38 @@ func (s *Server) handleV1Files(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *Server) handleV1FolderTree(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
+	start := time.Now()
+	depth, err := parseFolderTreeDepthQuery(r.URL.Query().Get("depth"))
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid depth: "+err.Error())
+		return
+	}
+	result, err := s.local.FolderTree(r.Context(), local.FolderTreeParams{
+		Path:         r.URL.Query().Get("path"),
+		Depth:        depth,
+		IncludeFiles: parseFolderTreeIncludeFilesQuery(r.URL.Query().Get("include_files")),
+	})
+	if err != nil {
+		writeJSONError(w, http.StatusBadRequest, "folder tree failed: "+err.Error())
+		return
+	}
+	if result.Tree == nil {
+		result.Tree = []local.TreeNode{}
+	}
+	writeJSON(w, http.StatusOK, folderTreeOutput{
+		Tree:       result.Tree,
+		NodeCount:  result.NodeCount,
+		Truncated:  result.Truncated,
+		DurationMs: elapsedMs(start),
+	})
+}
+
 func (s *Server) handleV1Stats(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
