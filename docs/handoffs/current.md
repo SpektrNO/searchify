@@ -1,47 +1,55 @@
-# Handoff: {{title}}
+# Handoff: opt-folder-tree
 
-**Status:** spec | implementing | done | blocked  
-**Created:** {{date}}  
-**Specifier:** spec complete  
+**Status:** spec  
+**Created:** 2026-12-14  
+**Specifier:** lean (in-supervisor)  
 **Developer:** pending
 
 ## GitHub tracking
 
 | Field | Value |
 |-------|-------|
-| Feature id | `{{feature_id}}` |
-| Parent issue | #{{parent_number}} — {{parent_url}} |
-| Open tasks | `spec`, `engine`, … (update as closed) |
+| Feature id | `opt-folder-tree` |
+| Parent issue | #149 — https://github.com/SpektrNO/searchify/issues/149 |
+| Open tasks | `engine`, `verify`, `docs` (spec closing) |
 
-Task order: `audit` → `spec` → `engine` → `verify` → `docs`
+Task order: `spec` → `engine` → `verify` → `docs`
 
 ## Intent
 
-One sentence: what capability this feature adds and why.
+Give agents an on-disk nested folder tree under `SEARCHIFY_ROOTS` for navigation — distinct from flat `list_indexed_files` (SQLite inventory only).
 
 ## Technical contract
 
 | Area | Requirement |
 |------|-------------|
-| MCP tools | New or changed tool names, inputs, outputs |
-| Search mode | keyword / vector / hybrid |
-| Performance | Latency or throughput targets |
-| Acceptance | Observable pass/fail criteria |
+| MCP tool | `folder_tree` — inputs: optional `path` (default: all roots or single root when one), optional `depth` (default sensible, e.g. 3; 0 = unlimited with hard entry cap), optional `include_files` (default false = dirs only). Output: nested JSON tree + `duration_ms`. |
+| REST twin | `GET /v1/folder_tree?path=&depth=&include_files=` — same shape; Bearer auth. |
+| Path / security | Resolve via `cfg.AllowedPath`; refuse outside roots. Reuse `SkipPath` / `SkipFile` (built-ins + `SEARCHIFY_EXCLUDE_*`). Do **not** use extension allowlist (`indexablePaths`). |
+| Caps | Hard max nodes (e.g. 5000) and max depth ceiling (e.g. 20) so broad roots cannot explode responses. Truncation flagged in output. |
+| Acceptance | Tree omits `node_modules` / exclude dirs; depth truncates; path outside roots errors; MCP + REST return nested structure; `go test ./...` green. |
 
 ## Touchpoints
 
-- Files or packages likely to change (best guess; dev agent confirms)
-- Must not contradict [architecture.md](../architecture.md)
+- `internal/local/folder_tree.go` (+ tests) — disk walk via `walkDirectories` + Skip*
+- `internal/mcp/tools_folder_tree.go`, `server.go` (register + bump `serverVersion`)
+- `internal/mcp/http.go`, `rest_v1.go` (+ HTTP test)
+- `README.md`, `docs/architecture.md` (inventory vs on-disk tree), backlog/completed
+
+Must not contradict [architecture.md](../architecture.md).
 
 ## Out of scope
 
-What this handoff explicitly does **not** include.
+- Index inventory changes to `list_indexed_files` / `GET /v1/files`
+- Watching / auto-refresh of trees
+- Symlink following beyond existing walk behavior
+- Filtering by extension / indexability
 
 ---
 
 ## Implementation result
 
-*(Developer agent fills this section.)*
+*(Developer fills this section.)*
 
 ### Changes
 
