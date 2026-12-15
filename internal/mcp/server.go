@@ -142,8 +142,9 @@ func (s *Server) registerTools() {
 	}, s.listIndexedFiles)
 
 	mcp.AddTool(s.mcp, &mcp.Tool{
-		Name:        "folder_tree",
-		Description: folderTreeDescription,
+		Name:         "folder_tree",
+		Description:  folderTreeDescription,
+		OutputSchema: folderTreeOutputSchema,
 	}, s.folderTree)
 
 	mcp.AddTool(s.mcp, &mcp.Tool{
