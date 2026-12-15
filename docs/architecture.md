@@ -178,7 +178,7 @@ Shipped: [`opt-search-leg-scores`](./feature-backlog.md). Groundline’s evidenc
 
 **Mode semantics:** `keyword` → only keyword fields; `vector` → only vector fields; `hybrid` → each field set only if the chunk appeared on that leg (missing leg → omit/null, **not** `0`). No refuse thresholds or ACL in Searchify.
 
-**BM25 note:** values are raw SQLite FTS5 `bm25()` (commonly ≤ 0; more negative ≈ better match). Do not assume a fixed absolute floor without calibrating on your corpus.
+**BM25 note:** values are raw SQLite FTS5 `bm25()` (commonly ≤ 0; more negative ≈ better match). Keyword (and the hybrid keyword leg) order with `ORDER BY bm25(...) ASC` so the best hit is first / `keyword_rank` 1. Do not assume a fixed absolute floor without calibrating on your corpus.
 
 ## External APIs
 

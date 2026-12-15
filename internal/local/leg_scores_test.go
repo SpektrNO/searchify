@@ -8,6 +8,38 @@ import (
 	"github.com/spektr/searchify/internal/search"
 )
 
+func TestKeywordBM25OrdersBestFirst(t *testing.T) {
+	// FTS5 bm25() is commonly ≤ 0 with more negative = better; results must be ASC
+	// so the strongest match is Results[0] (and keyword_rank 1 for hybrid RRF).
+	root := t.TempDir()
+	strong := filepath.Join(root, "strong.md")
+	weak := filepath.Join(root, "weak.md")
+	if err := os.WriteFile(strong, []byte("BM25ORDER BM25ORDER BM25ORDER BM25ORDER BM25ORDER\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(weak, []byte("BM25ORDER once only among filler words here\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	svc := newTestSearchService(t, root)
+	if _, err := svc.IndexPaths([]string{root}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := svc.Search(SearchParams{Query: "BM25ORDER", Mode: search.ModeKeyword, Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Results) < 2 {
+		t.Fatalf("expected ≥2 hits, got %d", len(out.Results))
+	}
+	if out.Results[0].Score >= out.Results[1].Score {
+		t.Fatalf("best BM25 should be first (more negative): %#v then %#v", out.Results[0].Score, out.Results[1].Score)
+	}
+	if filepath.Base(out.Results[0].Path) != "strong.md" {
+		t.Fatalf("expected strong.md first, got %s", out.Results[0].Path)
+	}
+}
+
 func TestLegScoresKeywordOnly(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "kw.md")

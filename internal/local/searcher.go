@@ -211,7 +211,7 @@ func (s *Service) searchKeyword(query, termOp string, limit, snippetMax int, all
 		SELECT id, file_path, line_start, text, bm25(chunks_fts) AS score
 		FROM chunks_fts
 		WHERE chunks_fts MATCH ?`+pathClause+`
-		ORDER BY score DESC
+		ORDER BY score ASC
 		LIMIT ?`,
 		args...,
 	)
@@ -369,7 +369,7 @@ func (s *Service) searchKeywordCandidates(query, termOp string, limit int, allow
 		SELECT id, bm25(chunks_fts) AS score
 		FROM chunks_fts
 		WHERE chunks_fts MATCH ?`+pathClause+`
-		ORDER BY score DESC
+		ORDER BY score ASC
 		LIMIT ?`,
 		args...,
 	)
