@@ -89,6 +89,35 @@ func TestChunkSplitsOversizedParagraph(t *testing.T) {
 	}
 }
 
+func TestSnippetAroundCentersOnQuery(t *testing.T) {
+	text := strings.Repeat("a", 100) + "FINDME" + strings.Repeat("b", 100)
+	got := snippetAround(text, "FINDME", 40)
+	if !strings.Contains(got, "FINDME") {
+		t.Fatalf("missing match: %q", got)
+	}
+	if !strings.HasPrefix(got, "...") || !strings.HasSuffix(got, "...") {
+		t.Fatalf("expected both ellipses: %q", got)
+	}
+	// Content window is 40 bytes; ellipses are extra.
+	core := strings.TrimPrefix(strings.TrimSuffix(got, "..."), "...")
+	if len(core) > 40 {
+		t.Fatalf("core too long: %d %q", len(core), core)
+	}
+
+	prefix := snippetAround(strings.Repeat("x", 200), "NOMATCH", 30)
+	if strings.HasPrefix(prefix, "...") {
+		t.Fatalf("no-match should be leading prefix, got %q", prefix)
+	}
+	if !strings.HasSuffix(prefix, "...") || !strings.HasPrefix(prefix, "xxx") {
+		t.Fatalf("expected prefix fallback: %q", prefix)
+	}
+
+	folded := snippetAround("aaa HITTOKEN bbb", "hittoken", 20)
+	if !strings.Contains(strings.ToLower(folded), "hittoken") {
+		t.Fatalf("case fold failed: %q", folded)
+	}
+}
+
 func TestIsMarkdownHeading(t *testing.T) {
 	cases := map[string]bool{
 		"# H":       true,

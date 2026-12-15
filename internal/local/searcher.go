@@ -219,7 +219,7 @@ func (s *Service) searchKeyword(query, termOp string, limit, snippetMax int, all
 		return nil, fmt.Errorf("search index: %w", err)
 	}
 
-	results, err := scanSearchResults(rows, limit, snippetMax, nil)
+	results, err := scanSearchResults(rows, limit, snippetMax, query, nil)
 	_ = rows.Close()
 	if err != nil {
 		return nil, err
@@ -290,7 +290,7 @@ func (s *Service) searchVector(query string, limit, snippetMax int, allow *PathA
 		ids = append(ids, hit.chunkID)
 		scores[hit.chunkID] = float64(hit.score)
 	}
-	results, err := s.resultsByChunkIDs(ids, scores, snippetMax)
+	results, err := s.resultsByChunkIDs(ids, scores, snippetMax, query)
 	if err != nil {
 		return nil, err
 	}
@@ -341,7 +341,7 @@ func (s *Service) searchHybridTimed(query, termOp string, limit, snippetMax int,
 		ids = append(ids, item.ID)
 		scores[item.ID] = item.Score
 	}
-	results, err := s.resultsByChunkIDs(ids, scores, snippetMax)
+	results, err := s.resultsByChunkIDs(ids, scores, snippetMax, query)
 	if err != nil {
 		return nil, LegTiming{}, err
 	}
@@ -424,7 +424,7 @@ func (s *Service) searchVectorCandidates(query string, limit int, allow *PathAll
 	return items, nil
 }
 
-func (s *Service) resultsByChunkIDs(ids []string, scores map[string]float64, snippetMax int) ([]search.Result, error) {
+func (s *Service) resultsByChunkIDs(ids []string, scores map[string]float64, snippetMax int, query string) ([]search.Result, error) {
 	if len(ids) == 0 {
 		return nil, nil
 	}
@@ -436,12 +436,12 @@ func (s *Service) resultsByChunkIDs(ids []string, scores map[string]float64, sni
 		args[i] = id
 	}
 
-	query := fmt.Sprintf(`
+	sqlQuery := fmt.Sprintf(`
 		SELECT id, file_path, line_start, text
 		FROM chunks_fts
 		WHERE id IN (%s)`, joinPlaceholders(placeholders))
 
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.db.Query(sqlQuery, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -487,7 +487,7 @@ func (s *Service) resultsByChunkIDs(ids []string, scores map[string]float64, sni
 			ID:      r.id,
 			Title:   title,
 			Path:    r.filePath,
-			Snippet: trimSnippet(r.text, snippetMax),
+			Snippet: snippetAround(r.text, query, snippetMax),
 			Score:   scores[r.id],
 			Source:  "local",
 			Line:    r.lineStart,
@@ -577,7 +577,7 @@ func scanSearchResults(rows interface {
 	Next() bool
 	Scan(dest ...any) error
 	Err() error
-}, limit, snippetMax int, pages map[string]int) ([]search.Result, error) {
+}, limit, snippetMax int, query string, pages map[string]int) ([]search.Result, error) {
 	results := make([]search.Result, 0, limit)
 	for rows.Next() {
 		var id, filePath, text string
@@ -595,7 +595,7 @@ func scanSearchResults(rows interface {
 			ID:      id,
 			Title:   formatHitTitle(base, lineStart, page),
 			Path:    filePath,
-			Snippet: trimSnippet(text, snippetMax),
+			Snippet: snippetAround(text, query, snippetMax),
 			Score:   score,
 			Source:  "local",
 			Line:    lineStart,

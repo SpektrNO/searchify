@@ -488,7 +488,7 @@ func TestSearchSnippetMax(t *testing.T) {
 	if len(short.Results) == 0 {
 		t.Fatal("expected hit")
 	}
-	if len(short.Results[0].Snippet) > 303 { // 300 + "..."
+	if len(short.Results[0].Snippet) > 306 { // ≤300 content + optional "..."
 		t.Fatalf("default snippet too long: %d", len(short.Results[0].Snippet))
 	}
 
@@ -508,8 +508,51 @@ func TestSearchSnippetMax(t *testing.T) {
 		t.Fatalf("snippet_max=600 should be longer than default; got %d vs %d",
 			len(long.Results[0].Snippet), len(short.Results[0].Snippet))
 	}
-	if len(long.Results[0].Snippet) > 603 {
+	if len(long.Results[0].Snippet) > 606 {
 		t.Fatalf("snippet_max=600 too long: %d", len(long.Results[0].Snippet))
+	}
+}
+
+func TestSearchSnippetAnchorsMatch(t *testing.T) {
+	root := t.TempDir()
+	docs := filepath.Join(root, "docs")
+	if err := os.MkdirAll(docs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Repeat("pad ", 80) + "ANCHOR_SNIPPET_TOKEN mid context " + strings.Repeat("tail ", 80)
+	if err := os.WriteFile(filepath.Join(docs, "mid.md"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := &config.Config{
+		Roots:        []string{root},
+		IndexDir:     t.TempDir(),
+		EmbedModel:   "stub",
+		SkipEmbed:    true,
+		SnippetChars: 80,
+	}
+	svc, err := NewService(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	if _, err := svc.IndexPaths([]string{docs}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := svc.Search(SearchParams{Query: "ANCHOR_SNIPPET_TOKEN", Mode: search.ModeKeyword, Limit: 1, SnippetMax: 80})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Results) == 0 {
+		t.Fatal("expected hit")
+	}
+	snip := out.Results[0].Snippet
+	if !strings.Contains(snip, "ANCHOR_SNIPPET_TOKEN") {
+		t.Fatalf("snippet should include match: %q", snip)
+	}
+	if !strings.HasPrefix(snip, "...") {
+		t.Fatalf("expected leading ellipsis when match is mid-chunk: %q", snip)
 	}
 }
 

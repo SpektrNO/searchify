@@ -336,8 +336,112 @@ func overlapSuffix(text string, n int) string {
 
 func trimSnippet(text string, max int) string {
 	text = strings.TrimSpace(text)
-	if len(text) <= max {
+	if max <= 0 || len(text) <= max {
 		return text
 	}
-	return text[:max] + "..."
+	end := max
+	for end > 0 && !utf8.RuneStart(text[end]) {
+		end--
+	}
+	if end == 0 {
+		end = max
+	}
+	return text[:end] + "..."
+}
+
+// snippetAround returns up to max bytes of text centered on the earliest
+// case-folded occurrence of any scanQueryUnits(query) unit. When no unit is
+// found as a literal substring (vector paraphrase hits, unicode61-only forms),
+// falls back to a leading trimSnippet prefix.
+func snippetAround(text, query string, max int) string {
+	text = strings.TrimSpace(text)
+	if max <= 0 || len(text) <= max {
+		return text
+	}
+
+	start, end := earliestQuerySpan(text, query)
+	if start < 0 {
+		return trimSnippet(text, max)
+	}
+
+	matchLen := end - start
+	if matchLen >= max {
+		winEnd := start + max
+		for winEnd > start && winEnd < len(text) && !utf8.RuneStart(text[winEnd]) {
+			winEnd--
+		}
+		if winEnd <= start {
+			winEnd = min(start+max, len(text))
+		}
+		out := text[start:winEnd]
+		if winEnd < len(text) {
+			return out + "..."
+		}
+		return out
+	}
+
+	pad := max - matchLen
+	left := pad / 2
+	right := pad - left
+	winStart := start - left
+	winEnd := end + right
+	if winStart < 0 {
+		winEnd -= winStart
+		winStart = 0
+	}
+	if winEnd > len(text) {
+		winStart -= winEnd - len(text)
+		winEnd = len(text)
+		if winStart < 0 {
+			winStart = 0
+		}
+	}
+	for winStart > 0 && !utf8.RuneStart(text[winStart]) {
+		winStart++
+	}
+	for winEnd < len(text) && winEnd > winStart && !utf8.RuneStart(text[winEnd]) {
+		winEnd--
+	}
+
+	out := text[winStart:winEnd]
+	if winStart > 0 {
+		out = "..." + out
+	}
+	if winEnd < len(text) {
+		out = out + "..."
+	}
+	return out
+}
+
+func earliestQuerySpan(text, query string) (start, end int) {
+	units := scanQueryUnits(query)
+	if len(units) == 0 || text == "" {
+		return -1, -1
+	}
+	lowerText := strings.ToLower(text)
+	foldMaps := len(lowerText) == len(text)
+	bestStart, bestEnd := -1, -1
+	for _, unit := range units {
+		needle := strings.TrimSpace(unit)
+		if needle == "" {
+			continue
+		}
+		lowerNeedle := strings.ToLower(needle)
+		if !foldMaps || len(lowerNeedle) != len(needle) {
+			if i := strings.Index(text, needle); i >= 0 {
+				if bestStart < 0 || i < bestStart {
+					bestStart, bestEnd = i, i+len(needle)
+				}
+			}
+			continue
+		}
+		i := strings.Index(lowerText, lowerNeedle)
+		if i < 0 {
+			continue
+		}
+		if bestStart < 0 || i < bestStart {
+			bestStart, bestEnd = i, i+len(needle)
+		}
+	}
+	return bestStart, bestEnd
 }
