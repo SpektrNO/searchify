@@ -1,9 +1,9 @@
 # Handoff: Optional kjarni GPU (`SEARCHIFY_EMBED_DEVICE`)
 
-**Status:** implementing  
+**Status:** done  
 **Created:** 2026-12-21  
 **Specifier:** spec complete  
-**Developer:** pending
+**Developer:** complete
 
 ## GitHub tracking
 
@@ -11,8 +11,8 @@
 |-------|-------|
 | Feature id | `opt-kjarni-gpu` |
 | Parent issue | #121 — https://github.com/SpektrNO/searchify/issues/121 |
-| Open tasks | `engine` (#123), `verify` (#124), `docs` (#125) |
-| Closed | `spec` (#122) |
+| Open tasks | _(none — spec/engine/verify/docs closed)_ |
+| Closed | `spec` (#122), `engine` (#123), `verify` (#124), `docs` (#125) |
 
 Task order: `spec` → `engine` → `verify` → `docs` (no `audit` task for this feature)
 
@@ -191,24 +191,27 @@ Best guess — implementer confirms:
 
 ## Implementation result
 
-*(Developer agent fills this section.)*
-
 ### Changes
 
--
+- `SEARCHIFY_EMBED_DEVICE=cpu|gpu` (default `cpu`, trim + case-insensitive). Invalid values fail `config.Load`. `ParseEmbedDevice` / `EffectiveEmbedDevice` live in `internal/config`.
+- Every kjarni `NewEmbedder` / `NewReranker` passes canonical `WithDevice` with `WithQuiet(true)`: `internal/local/embedder.go`, `internal/rank/local.go`, `cmd/searchify/rerank.go`.
+- Process embed and rerank workers write the canonical device into child env. `searchify rerank` parses the env without `SEARCHIFY_ROOTS` and fails before model load on invalid values.
+- GPU unavailable (`*kjarni.KjarniError` `ErrGpuUnavailable`, or wrapped text) returns an actionable error naming `SEARCHIFY_EMBED_DEVICE=gpu` and recovery via `cpu`/unset. No CPU retry. `auto` rerank still falls back to LangSearch when the key is set.
+- Additive `index_status.embed_device`. MCP `serverVersion` **0.12.1**. Search request shapes unchanged. Device is not stored in embed identity meta.
+- Docs: README env + device section, CLI help, `.env.example`, architecture optional-scale, troubleshooting, how-to-setup. Prerequisites limited to kjarni-go v0.8.2 and documented platforms.
 
 ### Verification
 
-- [ ] How tested
-- [ ] What remains manual
+- [x] How tested: `go test ./...`; `go build` Linux + Windows amd64; CLI help lists `SEARCHIFY_EMBED_DEVICE`; `searchify rerank` with `cuda` and no `SEARCHIFY_ROOTS` exits 1; `config.Load` / `index` rejects `cuda`. Unit tests cover parse matrix, worker env, GPU wrap with fake `KjarniError`, keyword search with `device=gpu`, device switch keeping vectors, Ollama embed ignoring device, `index_status.embed_device`, contract `0.12.1`.
+- [x] What remains manual: real GPU load on Linux/Windows amd64; WSL2 `gpu` should fail clearly if the device is invisible.
 
 ### Deviations from spec
 
-- None / list with rationale
+- None
 
 ### Follow-ups
 
--
+- Manual GPU smoke test on a host where kjarni can actually use GPU.
 
 ---
 

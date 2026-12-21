@@ -12,6 +12,18 @@
 
 Default `process` spawns `searchify rerank` per request (cold-start model load → multi-second `rerank_ms` possible). Use `SEARCHIFY_RERANK_LOCAL_BACKEND=onnx` on long-lived `serve http` if you need lower latency and accept RSS growth. Check `index_status` fields `rerank_backend`, `rerank_local_backend`, `local_rerank_available`.
 
+## Kjarni GPU unavailable (`SEARCHIFY_EMBED_DEVICE=gpu`)
+
+`SEARCHIFY_EMBED_DEVICE` defaults to `cpu`. `gpu` applies to kjarni embed (process worker, `searchify embed`, query embed) and local rerank (process child and `onnx`). Process workers inherit the env.
+
+kjarni-go v0.8.2 documents `WithDevice("gpu")` on Linux amd64 and Windows amd64. Searchify does not list CUDA/driver versions the Go binding does not document. If the engine cannot use GPU, the load fails with a message that includes `SEARCHIFY_EMBED_DEVICE=gpu` and tells you to set `cpu` or fix GPU prerequisites. Searchify does not retry on CPU.
+
+On WSL2 a Windows GPU is often invisible inside Linux; `gpu` there should fail clearly rather than appear to work on CPU.
+
+Recovery: `SEARCHIFY_EMBED_DEVICE=cpu` or unset the variable. Keyword search does not load kjarni. Ollama/HTTP embed ignore the device; local rerank still honors it. Switching cpu↔gpu does not require `embed --force`.
+
+`SEARCHIFY_RERANK_BACKEND=local` surfaces the GPU error. `auto` may still fall back to LangSearch when `LANGSEARCH_API_KEY` is set; that is cloud fallback, not a CPU retry.
+
 ## LangSearch rerank returns 500 / `rerank failed`
 
 When the provider is `langsearch` (or `auto` after local failed), Searchify calls LangSearch `POST /v1/rerank`. If that upstream call fails, Searchify surfaces `rerank failed: …` and the whole search errors (hybrid without rerank still works). For offline-only setups set `SEARCHIFY_RERANK_BACKEND=local` instead of debugging cloud 500s.
