@@ -3,12 +3,18 @@ package rank
 import (
 	"context"
 	"fmt"
+	"os"
 
 	kjarni "github.com/kjarni-ai/kjarni-go"
+	"github.com/spektr/searchify/internal/config"
 )
 
 // RerankLocalONNX scores documents with kjarni's default cross-encoder in-process.
 func RerankLocalONNX(ctx context.Context, query string, documents []string, topN int) ([]RankedItem, error) {
+	return rerankLocalONNX(ctx, query, documents, topN, "")
+}
+
+func rerankLocalONNX(ctx context.Context, query string, documents []string, topN int, device string) ([]RankedItem, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -19,9 +25,19 @@ func RerankLocalONNX(ctx context.Context, query string, documents []string, topN
 		topN = len(documents)
 	}
 
-	r, err := kjarni.NewReranker(kjarni.WithQuiet(true))
+	raw := device
+	if raw == "" {
+		raw = os.Getenv(config.EnvEmbedDevice)
+	}
+	parsed, err := config.ParseEmbedDevice(raw)
 	if err != nil {
-		return nil, fmt.Errorf("local rerank: load model: %w", err)
+		return nil, fmt.Errorf("local rerank: %w", err)
+	}
+	device = parsed
+
+	r, err := kjarni.NewReranker(kjarni.WithQuiet(true), kjarni.WithDevice(device))
+	if err != nil {
+		return nil, fmt.Errorf("local rerank: load model: %w", WrapKjarniLoadError(device, err))
 	}
 	defer r.Close()
 

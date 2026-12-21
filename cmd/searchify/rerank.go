@@ -7,6 +7,8 @@ import (
 	"os"
 
 	kjarni "github.com/kjarni-ai/kjarni-go"
+	"github.com/spektr/searchify/internal/config"
+	"github.com/spektr/searchify/internal/rank"
 )
 
 type rerankWorkerRequest struct {
@@ -31,12 +33,19 @@ func runRerank(args []string) {
 		fmt.Fprintln(os.Stderr, "  Reads JSON on stdin: {\"query\",\"documents\",[\"top_n\"]}")
 		fmt.Fprintln(os.Stderr, "  Writes JSON on stdout: {\"results\":[{\"index\",\"score\"},…]}")
 		fmt.Fprintln(os.Stderr, "  Used by SEARCHIFY_RERANK_LOCAL_BACKEND=process (loads kjarni in this child only).")
+		fmt.Fprintln(os.Stderr, "  Honors SEARCHIFY_EMBED_DEVICE=cpu|gpu (default cpu). Does not require SEARCHIFY_ROOTS.")
 	}
 	if err := fs.Parse(args); err != nil {
 		os.Exit(1)
 	}
 	if fs.NArg() != 0 {
 		fs.Usage()
+		os.Exit(1)
+	}
+
+	device, err := config.ParseEmbedDevice(os.Getenv(config.EnvEmbedDevice))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "rerank: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -56,9 +65,9 @@ func runRerank(args []string) {
 
 	fmt.Fprintf(os.Stderr, "rerank: loading cross-encoder (%d document(s), top_n=%d)\n", len(req.Documents), topN)
 
-	r, err := kjarni.NewReranker(kjarni.WithQuiet(true))
+	r, err := kjarni.NewReranker(kjarni.WithQuiet(true), kjarni.WithDevice(device))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "rerank: load model: %v\n", err)
+		fmt.Fprintf(os.Stderr, "rerank: load model: %v\n", rank.WrapKjarniLoadError(device, err))
 		os.Exit(1)
 	}
 	defer r.Close()

@@ -92,4 +92,16 @@ func TestIndexStatusRerankFields(t *testing.T) {
 	if strings.Contains(out.Status.Message, "rerank unavailable") {
 		t.Fatalf("message should not claim rerank unavailable: %q", out.Status.Message)
 	}
+	if out.Status.EmbedDevice != "cpu" {
+		t.Fatalf("embed_device=%q", out.Status.EmbedDevice)
+	}
+
+	s.cfg.EmbedDevice = "GPU"
+	_, out, err = s.indexStatus(context.Background(), nil, indexStatusInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Status.EmbedDevice != "gpu" {
+		t.Fatalf("embed_device gpu=%q", out.Status.EmbedDevice)
+	}
 }

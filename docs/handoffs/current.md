@@ -1,6 +1,6 @@
 # Handoff: Optional kjarni GPU (`SEARCHIFY_EMBED_DEVICE`)
 
-**Status:** spec  
+**Status:** implementing  
 **Created:** 2026-12-21  
 **Specifier:** spec complete  
 **Developer:** pending

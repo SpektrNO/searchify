@@ -36,6 +36,7 @@ const (
 	EnvSkipEmbed        = "SEARCHIFY_SKIP_EMBED"
 	EnvEmbedReload      = "SEARCHIFY_EMBED_RELOAD"
 	EnvEmbedBackend     = "SEARCHIFY_EMBED_BACKEND"
+	EnvEmbedDevice      = "SEARCHIFY_EMBED_DEVICE"
 	EnvTextOnly         = "SEARCHIFY_TEXT_ONLY"
 	EnvExtractInProcess = "SEARCHIFY_EXTRACT_INPROCESS"
 	EnvSnippetChars     = "SEARCHIFY_SNIPPET_CHARS"
@@ -94,8 +95,9 @@ type Config struct {
 	SkipEmbed        bool  // FTS-only index; skip ONNX (huge RAM savings)
 	EmbedReload      bool  // close/reopen embedder after each file to drop native RSS
 	EmbedBackend       EmbedBackend
-	TextOnly           bool // only passthrough text/code extensions (no PDF/Office/HTML parsers)
-	ExtractInProcess   bool // run PDF/Office extract in this process (default: spawn worker)
+	EmbedDevice        string // cpu (default) | gpu; kjarni WithDevice for embed + local rerank
+	TextOnly           bool   // only passthrough text/code extensions (no PDF/Office/HTML parsers)
+	ExtractInProcess   bool   // run PDF/Office extract in this process (default: spawn worker)
 	RerankBackend      RerankBackend
 	RerankLocalBackend RerankLocalBackend
 }
@@ -238,6 +240,10 @@ func Load() (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	embedDevice, err := ParseEmbedDevice(os.Getenv(EnvEmbedDevice))
+	if err != nil {
+		return nil, err
+	}
 
 	return &Config{
 		Roots:            roots,
@@ -268,6 +274,7 @@ func Load() (*Config, error) {
 		// Default ON: native ONNX RSS is not returned to the OS without Close.
 		EmbedReload:      parseBoolEnvDefaultTrue(os.Getenv(EnvEmbedReload)),
 		EmbedBackend:       backend,
+		EmbedDevice:        embedDevice,
 		TextOnly:           parseBoolEnv(os.Getenv(EnvTextOnly)),
 		ExtractInProcess:   parseBoolEnv(os.Getenv(EnvExtractInProcess)),
 		RerankBackend:      rerankBackend,

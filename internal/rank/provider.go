@@ -12,6 +12,7 @@ import (
 type Service struct {
 	Backend      config.RerankBackend
 	LocalBackend config.RerankLocalBackend
+	EmbedDevice  string
 	Client       *web.Client
 
 	// SpawnProcess overrides process-worker spawn (tests; avoid real ONNX).
@@ -28,6 +29,7 @@ func NewService(cfg *config.Config, client *web.Client) *Service {
 	return &Service{
 		Backend:      cfg.EffectiveRerankBackend(),
 		LocalBackend: cfg.EffectiveRerankLocalBackend(),
+		EmbedDevice:  cfg.EffectiveEmbedDevice(),
 		Client:       client,
 	}
 }
@@ -115,7 +117,7 @@ func (s *Service) rerankLocal(ctx context.Context, query string, documents []str
 		if s.RunONNX != nil {
 			return s.RunONNX(ctx, query, documents, topN)
 		}
-		return RerankLocalONNX(ctx, query, documents, topN)
+		return rerankLocalONNX(ctx, query, documents, topN, s.EmbedDevice)
 	default:
 		return nil, fmt.Errorf("unknown SEARCHIFY_RERANK_LOCAL_BACKEND %q", s.LocalBackend)
 	}

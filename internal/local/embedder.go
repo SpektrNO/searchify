@@ -21,7 +21,7 @@ func newEmbedder(cfg *config.Config) (Embedder, error) {
 	}
 	switch cfg.EffectiveEmbedEngine() {
 	case config.EmbedEngineKjarni:
-		return newKjarniEmbedder(cfg.EmbedModel)
+		return newKjarniEmbedder(cfg.EmbedModel, cfg.EffectiveEmbedDevice())
 	case config.EmbedEngineOllama:
 		return newOllamaEmbedder(cfg.EmbedURL, cfg.EmbedModel)
 	case config.EmbedEngineHTTP:
@@ -35,9 +35,13 @@ type kjarniEmbedder struct {
 	inner *kjarni.Embedder
 }
 
-func newKjarniEmbedder(model string) (Embedder, error) {
-	e, err := kjarni.NewEmbedder(model, kjarni.WithQuiet(true))
+func newKjarniEmbedder(model, device string) (Embedder, error) {
+	if device == "" {
+		device = config.EmbedDeviceCPU
+	}
+	e, err := kjarni.NewEmbedder(model, kjarni.WithQuiet(true), kjarni.WithDevice(device))
 	if err != nil {
+		err = wrapKjarniLoadError(device, err)
 		return nil, fmt.Errorf("create embedder %q: %w", model, err)
 	}
 	return &kjarniEmbedder{inner: e}, nil

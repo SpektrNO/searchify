@@ -13,7 +13,7 @@ import (
 )
 
 func TestSearchLocalMCPContract(t *testing.T) {
-	if serverVersion != "0.12.0" {
+	if serverVersion != "0.12.1" {
 		t.Fatalf("serverVersion = %s", serverVersion)
 	}
 	const wantDescription = `Hybrid local search (keyword, vector, hybrid) over the persisted index. On the keyword leg, a closed "..." is one FTS5 phrase (adjacent tokens in one chunk). Optional term_op joins unquoted tokens and phrase units with and (default) or with or. The query string is not a boolean language.`

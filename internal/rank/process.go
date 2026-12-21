@@ -8,6 +8,8 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+
+	"github.com/spektr/searchify/internal/config"
 )
 
 // processRerankRequest is stdin JSON for `searchify rerank`.
@@ -53,11 +55,12 @@ func RerankProcess(ctx context.Context, query string, documents []string, topN i
 		return nil, fmt.Errorf("local rerank: encode request: %w", err)
 	}
 
+	overrides, err := rerankWorkerOverrides()
+	if err != nil {
+		return nil, fmt.Errorf("local rerank: %w", err)
+	}
 	cmd := exec.CommandContext(ctx, exe, "rerank")
-	cmd.Env = environWith(map[string]string{
-		// Child always loads kjarni in-process; override mirrors embed worker.
-		"SEARCHIFY_RERANK_LOCAL_BACKEND": "onnx",
-	})
+	cmd.Env = environWith(overrides)
 	cmd.Stdin = bytes.NewReader(payload)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -98,6 +101,20 @@ func RerankProcess(ctx context.Context, query string, documents []string, topN i
 		})
 	}
 	return out, nil
+}
+
+// rerankWorkerOverrides forces in-process kjarni in the child and writes the
+// canonical SEARCHIFY_EMBED_DEVICE so the worker cannot miss a Load default.
+func rerankWorkerOverrides() (map[string]string, error) {
+	device, err := config.ParseEmbedDevice(os.Getenv(config.EnvEmbedDevice))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{
+		// Child always loads kjarni in-process; override mirrors embed worker.
+		"SEARCHIFY_RERANK_LOCAL_BACKEND": "onnx",
+		config.EnvEmbedDevice:            device,
+	}, nil
 }
 
 func environWith(overrides map[string]string) []string {
