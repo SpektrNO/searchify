@@ -433,6 +433,7 @@ environment:
   SEARCHIFY_SNIPPET_CHARS      Default search snippet length (default 300, max 8000)
   SEARCHIFY_EMBED_BATCH        Embedding batch size (default 1)
   SEARCHIFY_EMBED_BACKEND      none|onnx|process (default process: spawn embed worker)
+  SEARCHIFY_EMBED_DEVICE       cpu|gpu (default cpu): kjarni embed and local rerank
   SEARCHIFY_EMBED_ENGINE       kjarni (default) | ollama | http
   SEARCHIFY_EMBED_URL          Ollama base URL or full HTTP embeddings URL
   SEARCHIFY_SKIP_EMBED         1=FTS only, skip ONNX (low RAM; same idea as backend=none)

@@ -14,7 +14,7 @@ import (
 
 const (
 	serverName    = "searchify"
-	serverVersion = "0.12.0"
+	serverVersion = "0.12.1"
 )
 
 type Server struct {

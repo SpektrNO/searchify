@@ -82,6 +82,46 @@ func TestRunEmbedCommandTempCreationFailure(t *testing.T) {
 	}
 }
 
+func TestEmbedWorkerOverridesCanonicalDevice(t *testing.T) {
+	t.Setenv("SEARCHIFY_EMBED_DEVICE", "GPU")
+	overrides, err := embedWorkerOverrides("/tmp/searchify-embed-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if overrides["SEARCHIFY_EMBED_DEVICE"] != "gpu" {
+		t.Fatalf("device=%q", overrides["SEARCHIFY_EMBED_DEVICE"])
+	}
+	if overrides["SEARCHIFY_EMBED_BACKEND"] != "onnx" || overrides["SEARCHIFY_SKIP_EMBED"] != "0" {
+		t.Fatalf("isolation overrides lost: %#v", overrides)
+	}
+
+	t.Setenv("SEARCHIFY_EMBED_DEVICE", "")
+	overrides, err = embedWorkerOverrides("/tmp/searchify-embed-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if overrides["SEARCHIFY_EMBED_DEVICE"] != "cpu" {
+		t.Fatalf("default device=%q", overrides["SEARCHIFY_EMBED_DEVICE"])
+	}
+
+	env := environWith(overrides)
+	found := false
+	for _, e := range env {
+		if e == "SEARCHIFY_EMBED_DEVICE=cpu" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("child env missing canonical SEARCHIFY_EMBED_DEVICE")
+	}
+
+	t.Setenv("SEARCHIFY_EMBED_DEVICE", "cuda")
+	if _, err := embedWorkerOverrides("/tmp/x"); err == nil {
+		t.Fatal("expected invalid device error")
+	}
+}
+
 func TestEmbedWorkerProcess(t *testing.T) {
 	var args []string
 	for i, arg := range os.Args {

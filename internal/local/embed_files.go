@@ -11,6 +11,8 @@ import (
 	"runtime/debug"
 	"strings"
 	"time"
+
+	"github.com/spektr/searchify/internal/config"
 )
 
 // EmbedReport summarizes searchify embed / worker results.
@@ -211,20 +213,35 @@ func runEmbedCommand(cmd *exec.Cmd) (err error) {
 		}
 	}()
 
+	overrides, err := embedWorkerOverrides(tmpDir)
+	if err != nil {
+		return err
+	}
 	// Override (do not append): Unix getenv returns the first matching key.
-	cmd.Env = environWith(map[string]string{
-		"SEARCHIFY_EMBED_BACKEND": "onnx",
-		"SEARCHIFY_SKIP_EMBED":    "0",
-		"TMPDIR":                  tmpDir,
-		"TMP":                     tmpDir,
-		"TEMP":                    tmpDir,
-	})
+	cmd.Env = environWith(overrides)
 	cmd.Stdout = os.Stderr
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("embed worker: %w", err)
 	}
 	return nil
+}
+
+// embedWorkerOverrides keeps process isolation env and writes the canonical
+// SEARCHIFY_EMBED_DEVICE so the child cannot miss a Load-defaulted cpu.
+func embedWorkerOverrides(tmpDir string) (map[string]string, error) {
+	device, err := config.ParseEmbedDevice(os.Getenv(config.EnvEmbedDevice))
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{
+		"SEARCHIFY_EMBED_BACKEND": "onnx",
+		"SEARCHIFY_SKIP_EMBED":    "0",
+		"TMPDIR":                  tmpDir,
+		"TMP":                     tmpDir,
+		"TEMP":                    tmpDir,
+		config.EnvEmbedDevice:     device,
+	}, nil
 }
 
 func environWith(overrides map[string]string) []string {

@@ -345,6 +345,12 @@ export SEARCHIFY_EMBED_MODEL=nomic-embed-text   # or e.g. qwen3-embedding
 
 Changing engine or model clears existing `chunk_vectors` on the next embed/index write. Prefer `searchify embed --force` after switching. Vector/hybrid search errors if index meta disagrees with env. Keyword search is unaffected.
 
+### Kjarni device (CPU / GPU)
+
+Default is CPU. Set `SEARCHIFY_EMBED_DEVICE=gpu` to load kjarni embed and local rerank with `WithDevice("gpu")`. The same env applies to the process embed worker, `searchify embed`, MCP/`serve` query embed, `SEARCHIFY_RERANK_LOCAL_BACKEND=onnx`, and the `searchify rerank` child. `index_status.embed_device` reports the effective value (`cpu` or `gpu`) and does not probe the GPU.
+
+GPU prerequisites Searchify relies on: kjarni-go v0.8.2 `WithDevice("gpu")` on the platforms kjarni documents (Linux amd64, Windows amd64). If the engine cannot use GPU, kjarni returns GPU unavailable and Searchify fails that load with an error that names `SEARCHIFY_EMBED_DEVICE=gpu` and tells you to set `cpu` (or unset) or fix GPU prerequisites. There is no silent CPU fallback. Keyword search does not load kjarni and still works when `gpu` is set and no GPU is present. Recover with `SEARCHIFY_EMBED_DEVICE=cpu` or unset.
+
 ## Cursor configuration
 
 Copy [`.cursor/mcp.json.example`](.cursor/mcp.json.example) into your Cursor MCP settings and adjust paths.
@@ -371,6 +377,7 @@ Copy [`.cursor/mcp.json.example`](.cursor/mcp.json.example) into your Cursor MCP
 | `SEARCHIFY_SNIPPET_CHARS` | no | Default search snippet max characters (default `300`, max `8000`; overridable per query via `snippet_max`) |
 | `SEARCHIFY_EMBED_BATCH` | no | ONNX batch size (default `1`) |
 | `SEARCHIFY_EMBED_BACKEND` | no | `process` (default: spawn `searchify embed` per file), `onnx` (in-process), `none` (FTS only) |
+| `SEARCHIFY_EMBED_DEVICE` | no | `cpu` (default) or `gpu`: kjarni embed (index worker, `searchify embed`, query embed) **and** local rerank. Case-insensitive. Invalid values fail startup. GPU is opt-in; if kjarni cannot use GPU, Searchify fails the load and does not fall back to CPU. Ollama/HTTP embed ignore this; local rerank still honors it. Switching cpu↔gpu does not require re-embed. Process workers inherit the env. |
 | `SEARCHIFY_EMBED_ENGINE` | no | Vector factory: `kjarni` (default), `ollama`, `http` |
 | `SEARCHIFY_EMBED_URL` | ollama/http | Ollama base URL (default `http://127.0.0.1:11434`) or full HTTP embeddings URL |
 | `SEARCHIFY_SKIP_EMBED` | no | `1`/`true` — FTS/keyword index only; **do not load ONNX** (same idea as `EMBED_BACKEND=none`) |
@@ -540,7 +547,7 @@ Set `SEARCHIFY_PATH_BASE` to your project root in MCP env when using repo-relati
 
 ### `index_status`
 
-Returns configured roots, index directory, vector readiness, and `langsearch_configured`.
+Returns configured roots, index directory, vector readiness, `embed_device` (`cpu` or `gpu`), and `langsearch_configured`.
 
 ### `list_indexed_files`
 

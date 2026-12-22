@@ -12,6 +12,7 @@ Short guide to install Searchify and run it as **stdio MCP** or **HTTP**. Full e
 | **`SEARCHIFY_ROOTS`** | Comma-separated absolute dirs you allow Searchify to read (siblings OK; nested paths collapse to the outer one) |
 | **Poppler** (`pdftotext`) | Recommended for PDFs |
 | Optional | `python3` / `node` / `dotnet` for richer code symbols; `LANGSEARCH_API_KEY` for `search_web` |
+| Optional GPU | `SEARCHIFY_EMBED_DEVICE=gpu` for kjarni embed and local rerank (default `cpu`). Needs a GPU stack kjarni can use on Linux amd64 or Windows amd64. If GPU is unavailable, Searchify fails the load — set `cpu` or unset to recover. See [troubleshooting](./troubleshooting.md). |
 
 ```bash
 # Ubuntu/Debian
@@ -73,7 +74,7 @@ Cursor / MCP client config (edit paths):
 }
 ```
 
-Optional in `env`: `LANGSEARCH_API_KEY`, `SEARCHIFY_INDEX_DIR`, `SEARCHIFY_PATH_BASE`, `SEARCHIFY_WATCH_PATHS`.
+Optional in `env`: `LANGSEARCH_API_KEY`, `SEARCHIFY_INDEX_DIR`, `SEARCHIFY_PATH_BASE`, `SEARCHIFY_WATCH_PATHS`, `SEARCHIFY_EMBED_DEVICE` (`cpu` default, or `gpu`).
 
 ## 5. Run as HTTP server
 

@@ -21,6 +21,7 @@ type indexStatusPayload struct {
 	VectorChunkCount     int      `json:"vector_chunk_count"`
 	EmbedEngine          string   `json:"embed_engine,omitempty"`
 	EmbedModel           string   `json:"embed_model,omitempty"`
+	EmbedDevice          string   `json:"embed_device"`
 	VectorReady          bool     `json:"vector_ready"`
 	LangSearchConfigured bool     `json:"langsearch_configured"`
 	RerankBackend        string   `json:"rerank_backend"`
@@ -63,6 +64,7 @@ func (s *Server) indexStatus(ctx context.Context, req *mcp.CallToolRequest, _ in
 		VectorChunkCount:     status.VectorChunkCount,
 		EmbedEngine:          status.EmbedEngine,
 		EmbedModel:           status.EmbedModel,
+		EmbedDevice:          s.cfg.EffectiveEmbedDevice(),
 		VectorReady:          status.VectorReady,
 		LangSearchConfigured: langConfigured,
 		RerankBackend:        string(s.cfg.EffectiveRerankBackend()),
